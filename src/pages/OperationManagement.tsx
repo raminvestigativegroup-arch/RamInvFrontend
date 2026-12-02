@@ -81,7 +81,7 @@ const OperationManagement = () => {
   const [roleFilter, setRoleFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
   const [page, setPage] = useState(1);
-  const limit = 10;
+  const limit = 12;
   const [open, setOpen] = useState(false);
   const { toast } = useToast();
 

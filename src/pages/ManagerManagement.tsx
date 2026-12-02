@@ -159,7 +159,7 @@ const ManagerManagement = () => {
   const [search, setSearch] = useState("");
   const [verifiedFilter, setVerifiedFilter] = useState("all");
   const [page, setPage] = useState(1);
-  const limit = 10;
+  const limit = 12;
   const [open, setOpen] = useState(false);
   const { toast } = useToast();
   const [form, setForm] = useState({ firstName: "", middleName: "", lastName: "", email: "", phoneNumber: "", roleId: "", selectedSites: [] as string[], status: "active" as "active" | "inactive", licenseExpiry: "2027-01-01", image: "" });

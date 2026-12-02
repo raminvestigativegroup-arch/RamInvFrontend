@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import { MoreVertical, LucideIcon, User, ShieldCheck, Trash2 } from "lucide-react";
 import {
   DropdownMenu,
@@ -6,6 +6,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
 
 
 interface DetailItem {
@@ -58,6 +59,8 @@ const EntityCard: React.FC<EntityCardProps> = ({
   className = "",
   onClick,
 }) => {
+  const [imagePreviewOpen, setImagePreviewOpen] = useState(false);
+
   return (
     <div
       onClick={onClick}
@@ -67,7 +70,17 @@ const EntityCard: React.FC<EntityCardProps> = ({
       <div className="flex items-start justify-between mb-4">
         <div className="flex items-center gap-3">
           {avatar && (
-            <div className="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold overflow-hidden shrink-0">
+            <div
+              className={`w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold overflow-hidden shrink-0 ${avatar.src ? "cursor-zoom-in" : ""}`}
+              onClick={
+                avatar.src
+                  ? (e) => {
+                      e.stopPropagation();
+                      setImagePreviewOpen(true);
+                    }
+                  : undefined
+              }
+            >
               {avatar.src ? (
                 <img
                   src={avatar.src}
@@ -158,6 +171,21 @@ const EntityCard: React.FC<EntityCardProps> = ({
         <div className="mt-3 pt-3 border-t border-border">
           {footerContent}
         </div>
+      )}
+
+      {avatar?.src && (
+        <Dialog open={imagePreviewOpen} onOpenChange={setImagePreviewOpen}>
+          <DialogContent
+            onClick={(e) => e.stopPropagation()}
+            className="max-w-xl w-auto bg-black/90 border-none shadow-2xl p-2 sm:rounded-xl"
+          >
+            <img
+              src={avatar.src}
+              alt={title}
+              className="max-h-[80vh] max-w-full w-auto h-auto rounded-lg object-contain mx-auto"
+            />
+          </DialogContent>
+        </Dialog>
       )}
     </div>
   );

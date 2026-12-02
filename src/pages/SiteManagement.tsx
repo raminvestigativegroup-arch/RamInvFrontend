@@ -162,7 +162,7 @@ const SiteManagement = () => {
   const [statusFilter, setStatusFilter] = useState("all");
   const [managerFilter, setManagerFilter] = useState("all");
   const [page, setPage] = useState(1);
-  const limit = 10;
+  const limit = 12;
   const [open, setOpen] = useState(false);
   const { toast } = useToast();
   const [form, setForm] = useState({ name: "", address: "", manager: "", managerIds: [] as string[], status: "active" as "active" | "inactive", lat: "", lng: "" });
@@ -379,13 +379,17 @@ const SiteManagement = () => {
       newErrors.address = "Address is required";
     }
     // Managers are optional on both create and edit
-    if (form.lat.trim()) {
+    if (!form.lat.trim()) {
+      newErrors.lat = "Latitude is required";
+    } else {
       const latNum = Number(form.lat);
       if (isNaN(latNum) || latNum < -90 || latNum > 90) {
         newErrors.lat = "Latitude must be between -90 and 90";
       }
     }
-    if (form.lng.trim()) {
+    if (!form.lng.trim()) {
+      newErrors.lng = "Longitude is required";
+    } else {
       const lngNum = Number(form.lng);
       if (isNaN(lngNum) || lngNum < -180 || lngNum > 180) {
         newErrors.lng = "Longitude must be between -180 and 180";
@@ -698,7 +702,7 @@ const SiteManagement = () => {
           />
         </FormField>
         <div className="grid grid-cols-2 gap-3">
-          <FormField label="Latitude (Optional)" error={errors.lat}>
+          <FormField label="Latitude" required error={errors.lat}>
             <input
               value={form.lat}
               onChange={e => {
@@ -710,7 +714,7 @@ const SiteManagement = () => {
               placeholder="0.00"
             />
           </FormField>
-          <FormField label="Longitude (Optional)" error={errors.lng}>
+          <FormField label="Longitude" required error={errors.lng}>
             <input
               value={form.lng}
               onChange={e => {
