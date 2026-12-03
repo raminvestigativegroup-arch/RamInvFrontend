@@ -334,7 +334,7 @@ const OperationManagement = () => {
 
   if (!hasViewPermission) {
     return (
-      <div className="p-6">
+      <div className="p-4 sm:p-6">
         <StateMessage
           type="error"
           title="Access Denied"
@@ -352,7 +352,7 @@ const OperationManagement = () => {
   const dialogRoleOptions = rolesList.map((r) => ({ value: r.id, label: r.name }));
 
   return (
-    <div className="p-6 space-y-6">
+    <div className="p-4 sm:p-6 space-y-6">
       <div className="module-page-header">
         <div>
           <h1 className="module-page-title">Operation Management</h1>
@@ -573,7 +573,7 @@ const OperationManagement = () => {
             )}
           </FormField>
 
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <FormField label="First Name" required error={errors.firstName}>
               <input
                 type="text"

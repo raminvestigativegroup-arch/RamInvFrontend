@@ -12,6 +12,7 @@ import DateSelect from "@/components/common/DateSelect";
 import { Button } from "@/components/ui/button";
 import { formatDateOnly } from "@/lib/dateUtils";
 import { UserAvatar } from "@/components/common/UserAvatar";
+import { getCurrentUser, isManagerUser } from "@/lib/currentUser";
 
 const timeToMinutes = (time: string): number => {
   if (!time) return 0;
@@ -59,6 +60,12 @@ interface Props {
 
 const ShiftFormDialog = ({ open, onOpenChange, onSave, editEntry, existingEntries, isLoadingSave = false, error }: Props) => {
   const { toast } = useToast();
+  // A manager always schedules as themselves: the Manager field is hidden and locked to their own id
+  // (the backend enforces this too).
+  const currentUser = getCurrentUser();
+  const actingAsManager = isManagerUser(currentUser);
+  const selfManagerId: string = currentUser?.id || "";
+
   const [form, setForm] = useState({
     selectedGuards: [] as string[],
     siteId: "",
@@ -95,7 +102,7 @@ const ShiftFormDialog = ({ open, onOpenChange, onSave, editEntry, existingEntrie
     queryKey: ["guards", "all-scheduling"],
     queryFn: async () => {
       try {
-        const response = await api.guards.list({ fields: "id,firstName,middleName,lastName,name,verified,managerId,profilePhoto" });
+        const response = await api.guards.list({ fields: "id,firstName,middleName,lastName,name,verified,managerId,profilePhoto", forScheduling: "true" });
         const raw = response.data as any;
 
         let list: any[] = [];
@@ -181,7 +188,7 @@ const ShiftFormDialog = ({ open, onOpenChange, onSave, editEntry, existingEntrie
         }
 
         const siteId = editEntry.siteId || sites.find(s => s.name === editEntry.site)?.id || "";
-        const managerId = editEntry.managerId || "";
+        const managerId = actingAsManager ? selfManagerId : editEntry.managerId || "";
         const start = editEntry.shiftStart.substring(0, 5);
         const end = editEntry.shiftEnd.substring(0, 5);
 
@@ -199,7 +206,7 @@ const ShiftFormDialog = ({ open, onOpenChange, onSave, editEntry, existingEntrie
         setForm({
           selectedGuards: [],
           siteId: "",
-          managerId: "",
+          managerId: actingAsManager ? selfManagerId : "",
           startDate: new Date().toISOString().split('T')[0],
           endDate: new Date().toISOString().split('T')[0],
           shiftStart: "",
@@ -238,7 +245,7 @@ const ShiftFormDialog = ({ open, onOpenChange, onSave, editEntry, existingEntrie
     if (!form.siteId) {
       newErrors.siteId = "Site is required";
     }
-    if (!form.managerId) {
+    if (!actingAsManager && !form.managerId) {
       newErrors.managerId = "Manager is required";
     }
     if (form.selectedGuards.length === 0) {
@@ -271,7 +278,7 @@ const ShiftFormDialog = ({ open, onOpenChange, onSave, editEntry, existingEntrie
     const payload = {
       guardIds: form.selectedGuards,
       siteId: form.siteId,
-      managerId: form.managerId,
+      managerId: actingAsManager ? selfManagerId : form.managerId,
       startDate: form.startDate,
       endDate: form.endDate,
       shiftStart: `${form.shiftStart}:00`,
@@ -308,7 +315,7 @@ const ShiftFormDialog = ({ open, onOpenChange, onSave, editEntry, existingEntrie
                 <SelectDropdown
                   value={form.siteId}
                   onChange={val => {
-                    setForm(f => ({ ...f, siteId: val, managerId: "" }));
+                    setForm(f => ({ ...f, siteId: val, managerId: actingAsManager ? selfManagerId : "" }));
                     if (errors.siteId) setErrors(prev => ({ ...prev, siteId: undefined }));
                   }}
                   options={sites.map((s: any) => ({ value: s.id, label: s.name }))}
@@ -317,6 +324,7 @@ const ShiftFormDialog = ({ open, onOpenChange, onSave, editEntry, existingEntrie
                 />
               </FormField>
 
+              {!actingAsManager && (
               <FormField label="Manager" required error={errors.managerId}>
                 <SelectDropdown
                   value={form.managerId}
@@ -330,6 +338,7 @@ const ShiftFormDialog = ({ open, onOpenChange, onSave, editEntry, existingEntrie
                   className={errors.managerId ? "border-destructive focus:ring-destructive/20" : "border-border focus:ring-primary"}
                 />
               </FormField>
+              )}
 
               <FormField label="Guards" required error={errors.selectedGuards}>
                 <div

@@ -38,20 +38,6 @@ type ManagerApiResponse =
 
   };
 
-const normalizeRolesResponse = (response: any): any[] => {
-  if (Array.isArray(response)) return response;
-  if (Array.isArray(response.data)) return response.data;
-  if (response.data && !Array.isArray(response.data)) {
-    return response.data.roles || response.data.role || response.data.items || response.data.results || [];
-  }
-  return response.roles || response.role || response.items || response.results || [];
-};
-
-const normalizeRole = (role: any): any => ({
-  id: String(role.id || role._id || ""),
-  name: String(role.name || "Unknown Role"),
-});
-
 const normalizeManagersResponse = (response: any): any[] => {
   if (Array.isArray(response)) return response;
   if (Array.isArray(response.data)) return response.data;
@@ -162,7 +148,7 @@ const ManagerManagement = () => {
   const limit = 12;
   const [open, setOpen] = useState(false);
   const { toast } = useToast();
-  const [form, setForm] = useState({ firstName: "", middleName: "", lastName: "", email: "", phoneNumber: "", roleId: "", selectedSites: [] as string[], status: "active" as "active" | "inactive", licenseExpiry: "2027-01-01", image: "" });
+  const [form, setForm] = useState({ firstName: "", middleName: "", lastName: "", email: "", phoneNumber: "", selectedSites: [] as string[], status: "active" as "active" | "inactive", licenseExpiry: "2027-01-01", image: "" });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [editingManager, setEditingManager] = useState<Manager | null>(null);
   const [deletingManager, setDeletingManager] = useState<Manager | null>(null);
@@ -293,14 +279,6 @@ const ManagerManagement = () => {
   const showEmpty = !isLoading && (filtered.length === 0 || isNotFound);
   const showError = isError && !isNotFound;
 
-  const { data: rolesList = [] } = useQuery({
-    queryKey: ["roles"],
-    queryFn: async () => {
-      const response = await api.roles.list();
-      return normalizeRolesResponse(response.data).map(normalizeRole);
-    },
-  });
-
   const createManagerMutation = useMutation({
     mutationFn: async (payload: any) => {
       const response = await api.managers.create(payload);
@@ -310,7 +288,7 @@ const ManagerManagement = () => {
       await queryClient.invalidateQueries({ queryKey: ["managers"] });
       toast({ title: "Success", description: "Manager created successfully." });
       setOpen(false);
-      setForm({ firstName: "", middleName: "", lastName: "", email: "", phoneNumber: "", roleId: "", selectedSites: [], status: "active", licenseExpiry: "2027-01-01", image: "" });
+      setForm({ firstName: "", middleName: "", lastName: "", email: "", phoneNumber: "", selectedSites: [], status: "active", licenseExpiry: "2027-01-01", image: "" });
     },
     onError: (error: any) => {
       const errMsg = error.response?.data?.message || "Failed to create manager.";
@@ -319,7 +297,7 @@ const ManagerManagement = () => {
   });
 
   const updateManagerMutation = useMutation({
-    mutationFn: async (payload: { id: string; firstName?: string; middleName?: string; lastName?: string; phoneNumber?: string; roleId?: string; status?: string; licenseExpiry?: string; verified?: string; image?: string }) => {
+    mutationFn: async (payload: { id: string; firstName?: string; middleName?: string; lastName?: string; phoneNumber?: string; status?: string; licenseExpiry?: string; verified?: string; image?: string }) => {
       const { id, ...data } = payload;
       const response = await api.managers.update(id, data);
       return response.data;
@@ -331,7 +309,7 @@ const ManagerManagement = () => {
       setEditingManager(null);
       setVerifyingManager(null);
       setIsVerifiedChecked(false);
-      setForm({ firstName: "", middleName: "", lastName: "", email: "", phoneNumber: "", roleId: "", selectedSites: [], status: "active", licenseExpiry: "2027-01-01", image: "" });
+      setForm({ firstName: "", middleName: "", lastName: "", email: "", phoneNumber: "", selectedSites: [], status: "active", licenseExpiry: "2027-01-01", image: "" });
     },
     onError: (error: any) => {
       const errMsg = error.response?.data?.message || "Failed to update manager.";
@@ -454,9 +432,6 @@ const ManagerManagement = () => {
         newErrors.phoneNumber = "Invalid format";
       }
     }
-    if (!form.roleId.trim()) {
-      newErrors.roleId = "Role is required";
-    }
 
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
@@ -472,7 +447,6 @@ const ManagerManagement = () => {
       lastName: form.lastName,
       email: form.email,
       phoneNumber: form.phoneNumber,
-      roleId: form.roleId,
       status: form.status,
       licenseExpiry: form.licenseExpiry,
       profilePhoto: form.image
@@ -485,7 +459,6 @@ const ManagerManagement = () => {
         middleName: form.middleName,
         lastName: form.lastName,
         phoneNumber: form.phoneNumber,
-        roleId: form.roleId,
         status: form.status,
         licenseExpiry: form.licenseExpiry,
         profilePhoto: form.image
@@ -504,7 +477,6 @@ const ManagerManagement = () => {
       lastName: mgr.lastName || "",
       email: mgr.email,
       phoneNumber: mgr.phoneNumber,
-      roleId: mgr.roleId || rolesList.find((r: any) => r.name.toLowerCase() === mgr.role.toLowerCase())?.id || "",
       selectedSites: mgr.sites,
       status: mgr.status as "active" | "inactive",
       licenseExpiry: mgr.licenseExpiry,
@@ -525,7 +497,7 @@ const ManagerManagement = () => {
 
   if (!hasViewPermission) {
     return (
-      <div className="p-6">
+      <div className="p-4 sm:p-6">
         <StateMessage
           type="error"
           title="Access Denied"
@@ -536,7 +508,7 @@ const ManagerManagement = () => {
   }
 
   return (
-    <div className="p-6 space-y-6">
+    <div className="p-4 sm:p-6 space-y-6">
       <div className="module-page-header">
         <div>
           <h1 className="module-page-title">Manager Management</h1>
@@ -598,7 +570,7 @@ const ManagerManagement = () => {
           setOpen(val);
           if (!val) {
             setEditingManager(null);
-            setForm({ firstName: "", middleName: "", lastName: "", email: "", phoneNumber: "", roleId: "", selectedSites: [], status: "active", licenseExpiry: "2027-01-01", image: "" });
+            setForm({ firstName: "", middleName: "", lastName: "", email: "", phoneNumber: "", selectedSites: [], status: "active", licenseExpiry: "2027-01-01", image: "" });
           }
           setErrors({});
         }}
@@ -654,7 +626,7 @@ const ManagerManagement = () => {
           )}
         </FormField>
 
-        <div className="grid grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <FormField label="First Name" required error={errors.firstName}>
             <input
               value={form.firstName}
@@ -712,18 +684,6 @@ const ManagerManagement = () => {
             className={`w-full px-3 py-2 bg-secondary border rounded-lg text-sm text-foreground focus:outline-none focus:ring-2 ${errors.phoneNumber ? "border-destructive focus:ring-destructive/20" : "border-border focus:ring-primary"
               }`}
             placeholder="e.g. +1 555-0300"
-          />
-        </FormField>
-        <FormField label="Role" required error={errors.roleId}>
-          <SelectDropdown
-            value={form.roleId}
-            onChange={val => {
-              setForm(f => ({ ...f, roleId: val }));
-              if (errors.roleId) setErrors(prev => ({ ...prev, roleId: undefined }));
-            }}
-            options={rolesList.map(role => ({ value: role.id, label: role.name }))}
-            placeholder="Select a role"
-            className={errors.roleId ? "border-destructive focus:ring-destructive/20" : "border-border focus:ring-primary"}
           />
         </FormField>
         {/* <FormField label="Assigned Sites">

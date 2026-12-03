@@ -8,15 +8,18 @@ import FormField from "@/components/common/FormField";
 import { Button } from "@/components/ui/button";
 
 import StateMessage from "@/components/common/StateMessage";
+import { isManagerUser } from "@/lib/currentUser";
 
 const SystemSettings = () => {
   const userStr = localStorage.getItem("user");
   const user = userStr ? JSON.parse(userStr) : null;
   const permissions = user?.permissions || [];
   const isAdmin = user?.role === "admin";
+  // Managers only get their own account settings (profile + password), never the company-wide ones.
+  const isManager = isManagerUser(user);
 
-  const hasViewPermission = isAdmin || permissions.includes("view_setting") || permissions.includes("setting");
-  const hasEditPermission = isAdmin || permissions.includes("edit_setting") || permissions.includes("setting");
+  const hasViewPermission = isAdmin || isManager || permissions.includes("view_setting") || permissions.includes("setting");
+  const hasEditPermission = !isManager && (isAdmin || permissions.includes("edit_setting") || permissions.includes("setting"));
 
   // Company Info states
   const [companyName, setCompanyName] = useState("");
@@ -41,6 +44,10 @@ const SystemSettings = () => {
 
   // Load Settings
   useEffect(() => {
+    if (isManager) {
+      setIsLoadingSettings(false);
+      return;
+    }
     const fetchSettings = async () => {
       try {
         const data = await settingsService.getSettings();
@@ -162,7 +169,7 @@ const SystemSettings = () => {
 
   if (!hasViewPermission) {
     return (
-      <div className="p-6">
+      <div className="p-4 sm:p-6">
         <StateMessage
           type="error"
           title="Access Denied"
@@ -173,15 +180,36 @@ const SystemSettings = () => {
   }
 
   return (
-    <div className="p-6 space-y-6">
+    <div className="p-4 sm:p-6 space-y-6">
       <div className="module-page-header">
         <div>
           <h1 className="module-page-title">System Settings</h1>
-          <p className="text-sm text-muted-foreground">Manage company settings and security</p>
+          <p className="text-sm text-muted-foreground">{isManager ? "Manage your account and security" : "Manage company settings and security"}</p>
         </div>
       </div>
 
+      {isManager && (
+        <div className="bg-card rounded-xl border border-border p-6">
+          <h2 className="text-lg font-semibold text-foreground mb-5">My Profile</h2>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <div>
+              <p className="text-xs font-medium text-muted-foreground mb-1">Name</p>
+              <p className="text-sm text-foreground">{user?.name || "—"}</p>
+            </div>
+            <div>
+              <p className="text-xs font-medium text-muted-foreground mb-1">Email</p>
+              <p className="text-sm text-foreground">{user?.email || "—"}</p>
+            </div>
+            <div>
+              <p className="text-xs font-medium text-muted-foreground mb-1">Phone</p>
+              <p className="text-sm text-foreground">{user?.phoneNumber || "—"}</p>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Company Info */}
+      {!isManager && (
       <form onSubmit={handleSettingsSubmit} className="bg-card rounded-xl border border-border p-6" noValidate>
         <h2 className="text-lg font-semibold text-foreground mb-5">Company Information</h2>
         {settingsErrors.form && (
@@ -262,6 +290,7 @@ const SystemSettings = () => {
           </>
         )}
       </form>
+      )}
 
       {/* Security Info Card */}
       <div className="bg-card rounded-xl border border-border p-6">

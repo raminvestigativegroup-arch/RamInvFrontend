@@ -28,6 +28,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { formatDateOnly } from "@/lib/dateUtils";
 import { UserAvatar } from "@/components/common/UserAvatar";
+import { isManagerUser } from "@/lib/currentUser";
 
 const resolveImageUrl = (pathOrData: string | undefined | null) => {
   if (!pathOrData) return undefined;
@@ -152,6 +153,8 @@ const SiteManagement = () => {
   const user = userStr ? JSON.parse(userStr) : null;
   const permissions = user?.permissions || [];
   const isAdmin = user?.role === "admin";
+  // Managers only ever see their own sites and cannot reassign who manages them
+  const isManager = isManagerUser(user);
 
   const hasViewPermission = isAdmin || permissions.includes("view_site") || permissions.includes("site");
   const hasCreatePermission = isAdmin || permissions.includes("create_site") || permissions.includes("site");
@@ -443,7 +446,7 @@ const SiteManagement = () => {
 
   if (!hasViewPermission) {
     return (
-      <div className="p-6">
+      <div className="p-4 sm:p-6">
         <StateMessage
           type="error"
           title="Access Denied"
@@ -454,7 +457,7 @@ const SiteManagement = () => {
   }
 
   return (
-    <div className="p-6 space-y-6">
+    <div className="p-4 sm:p-6 space-y-6">
       <div className="module-page-header">
         <div>
           <h1 className="module-page-title">Site Management</h1>
@@ -494,17 +497,19 @@ const SiteManagement = () => {
             className="w-full sm:w-[135px]"
           />
 
-          <SelectDropdown
-            value={managerFilter}
-            onChange={setManagerFilter}
-            options={[
-              { value: "all", label: "All Managers" },
-              { value: "unassigned", label: "Unassigned" },
-              ...managersList.map((m: any) => ({ value: m.id, label: m.name })),
-            ]}
-            placeholder="Assigned Manager"
-            className="w-full sm:w-[160px]"
-          />
+          {!isManager && (
+            <SelectDropdown
+              value={managerFilter}
+              onChange={setManagerFilter}
+              options={[
+                { value: "all", label: "All Managers" },
+                { value: "unassigned", label: "Unassigned" },
+                ...managersList.map((m: any) => ({ value: m.id, label: m.name })),
+              ]}
+              placeholder="Assigned Manager"
+              className="w-full sm:w-[160px]"
+            />
+          )}
 
           {(statusFilter !== "all" || managerFilter !== "all") && (
             <Button
@@ -594,6 +599,8 @@ const SiteManagement = () => {
           </div>
         </FormField>
 
+        {!isManager && (
+          <>
         <FormField label="Assigned Managers" error={errors.managers}>
           <div
             onClick={() => setManagerSelectOpen(true)}
@@ -690,6 +697,8 @@ const SiteManagement = () => {
             </DialogFooter>
           </DialogContent>
         </Dialog>
+          </>
+        )}
         <FormField label="Status">
           <SelectDropdown
             value={form.status}

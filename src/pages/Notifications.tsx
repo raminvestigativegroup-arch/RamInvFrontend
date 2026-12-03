@@ -1,10 +1,11 @@
 import { useState, useMemo, useEffect } from "react";
-import { Bell, AlertTriangle, Calendar, Settings, CheckCircle, Search, Inbox, EyeOff } from "lucide-react";
+import { Bell, AlertTriangle, Calendar, Settings, CheckCircle, Inbox, EyeOff } from "lucide-react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { api } from "@/config/api";
 import StateMessage from "@/components/common/StateMessage";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import TableToolbar from "@/components/common/TableToolbar";
 import TablePagination from "@/components/common/TablePagination";
 
 const iconMap = {
@@ -121,7 +122,7 @@ const Notifications = () => {
 
   if (!hasViewPermission) {
     return (
-      <div className="p-6">
+      <div className="p-4 sm:p-6">
         <StateMessage
           type="error"
           title="Access Denied"
@@ -132,7 +133,7 @@ const Notifications = () => {
   }
 
   return (
-    <div className="p-6 space-y-6">
+    <div className="p-4 sm:p-6 space-y-6">
       {/* Header section with Action Button */}
       <div className="module-page-header">
         <div>
@@ -195,9 +196,12 @@ const Notifications = () => {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
         {/* Left Column: Notifications Listing with search/filter tabs */}
         <div className="col-span-1 lg:col-span-2 space-y-4">
-          <div className="bg-card border border-border rounded-xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-xs">
-            {/* Inbox Tabs */}
-            <div className="flex bg-secondary rounded-lg p-1">
+          <TableToolbar
+            search={searchQuery}
+            onSearchChange={setSearchQuery}
+            searchPlaceholder="Search alert title or body..."
+          >
+            <div className="flex flex-wrap bg-secondary rounded-lg p-1 max-w-full">
               {(
                 [
                   { id: "all", label: "All", count: notificationList.length, icon: <Inbox className="w-4 h-4" /> },
@@ -218,18 +222,7 @@ const Notifications = () => {
               ))}
             </div>
 
-            {/* Search Input */}
-            <div className="relative flex-1 md:max-w-xs">
-              <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
-              <input
-                type="text"
-                placeholder="Search alert title or body..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-9 pr-4 py-2 text-xs bg-secondary/50 border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary placeholder:text-muted-foreground text-foreground"
-              />
-            </div>
-          </div>
+          </TableToolbar>
 
           {/* Notifications List Content */}
           {isLoading ? (

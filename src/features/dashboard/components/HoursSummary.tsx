@@ -58,8 +58,8 @@ const HoursSummary = ({ kpis, loading }: HoursSummaryProps) => {
   return (
     <div className="bg-card rounded-xl border border-border p-5 shadow-sm">
       {/* Header */}
-      <div className="flex items-center justify-between mb-5">
-        <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 mb-5">
+        <div className="flex flex-wrap items-center gap-2">
           <h2 className="text-base font-bold text-foreground">Hours Summary</h2>
           <span className="text-xs font-semibold text-muted-foreground bg-secondary px-2 py-0.5 rounded-full border border-border">
             Today

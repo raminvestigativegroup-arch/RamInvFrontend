@@ -247,7 +247,7 @@ export default function IncidentReportView() {
       </div>
 
       {/* Printable Sheet */}
-      <div className="w-full max-w-[850px] bg-white shadow-xl border border-neutral-200 p-8 rounded flex flex-col space-y-6 print:shadow-none print:border-none print:p-0 print:max-w-full print:w-full">
+      <div className="w-full max-w-[850px] bg-white shadow-xl border border-neutral-200 p-4 sm:p-8 rounded flex flex-col space-y-6 print:shadow-none print:border-none print:p-0 print:max-w-full print:w-full">
         
         {/* Navy & Teal Official Header Banner */}
         <div className="bg-[#102c57] relative p-6 flex items-center justify-between border-b-[3px] border-[#00a8cc] rounded-t-sm">
@@ -275,14 +275,14 @@ export default function IncidentReportView() {
             <span className="text-[9px] text-muted-foreground uppercase tracking-wider">Complete all applicable fields using exact dates and times.</span>
           </div>
 
-          <div className="grid grid-cols-4 gap-3 mb-3">
+          <div className="grid grid-cols-2 sm:grid-cols-4 print:grid-cols-4 gap-3 mb-3">
             <FieldBox label="INCIDENT NUMBER" value={textData.incidentNo} />
             <FieldBox label="REPORT STATUS" value={incident.status.toUpperCase()} />
             <FieldBox label="DATE OF REPORT" value={textData.dateOfReport} />
             <FieldBox label="TIME OF REPORT" value={textData.timeOfReport} />
           </div>
 
-          <div className="grid grid-cols-4 gap-3">
+          <div className="grid grid-cols-2 sm:grid-cols-4 print:grid-cols-4 gap-3">
             <FieldBox label="REPORTED BY" value={textData.reportedBy} className="col-span-2" />
             <FieldBox label="TITLE / ROLE" value={textData.titleRole} />
             <div className="grid grid-cols-2 gap-1.5 col-span-1">
@@ -294,7 +294,7 @@ export default function IncidentReportView() {
 
         {/* 02 INCIDENT PROFILE */}
         <div>
-          <div className="flex items-center justify-between border-b border-neutral-300 pb-2 mb-3 mt-4">
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-neutral-300 pb-2 mb-3 mt-4">
             <div className="flex items-center gap-2">
               <span className="bg-[#00a8cc] text-white text-xs font-bold px-2 py-0.5 rounded-sm">02</span>
               <span className="text-sm font-bold text-[#102c57]">INCIDENT PROFILE</span>
@@ -302,20 +302,20 @@ export default function IncidentReportView() {
             <span className="text-[9px] text-muted-foreground uppercase tracking-wider">Core classification, time, and location information.</span>
           </div>
 
-          <div className="grid grid-cols-4 gap-3 mb-3">
+          <div className="grid grid-cols-2 sm:grid-cols-4 print:grid-cols-4 gap-3 mb-3">
             <FieldBox label="INCIDENT TYPE" value={textData.incidentType} className="col-span-2" />
             <FieldBox label="SEVERITY" value={textData.severity} />
             <FieldBox label="PRIORITY" value={textData.priority} />
           </div>
 
-          <div className="grid grid-cols-4 gap-3 mb-3">
+          <div className="grid grid-cols-2 sm:grid-cols-4 print:grid-cols-4 gap-3 mb-3">
             <FieldBox label="INCIDENT DATE" value={textData.dateOfIncident} />
             <FieldBox label="INCIDENT TIME" value={textData.incidentTime} />
             <FieldBox label="SITE / PROPERTY NAME" value={textData.siteName} />
             <FieldBox label="SPECIFIC AREA" value={textData.specificArea} />
           </div>
 
-          <div className="grid grid-cols-4 gap-3">
+          <div className="grid grid-cols-2 sm:grid-cols-4 print:grid-cols-4 gap-3">
             <FieldBox label="STREET ADDRESS" value={textData.streetAddress} className="col-span-2" />
             <FieldBox label="CITY" value={textData.city} />
             <div className="grid grid-cols-2 gap-1.5 col-span-1">
@@ -327,7 +327,7 @@ export default function IncidentReportView() {
 
         {/* 03 SYSTEMS + RESPONSE FLAGS */}
         <div>
-          <div className="flex items-center justify-between border-b border-neutral-300 pb-2 mb-3 mt-4">
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-neutral-300 pb-2 mb-3 mt-4">
             <div className="flex items-center gap-2">
               <span className="bg-[#00a8cc] text-white text-xs font-bold px-2 py-0.5 rounded-sm">03</span>
               <span className="text-sm font-bold text-[#102c57]">SYSTEMS + RESPONSE FLAGS</span>
@@ -335,7 +335,7 @@ export default function IncidentReportView() {
             <span className="text-[9px] text-muted-foreground uppercase tracking-wider">Select every system, service, or condition that applies.</span>
           </div>
 
-          <div className="grid grid-cols-4 gap-4 p-4 bg-[#f4f7f9] border border-[#c8d7e6] rounded-md">
+          <div className="grid grid-cols-2 sm:grid-cols-4 print:grid-cols-4 gap-4 p-4 bg-[#f4f7f9] border border-[#c8d7e6] rounded-md">
             <CheckboxItem label="Body camera used" checked={flags.bodyCam} />
             <CheckboxItem label="CCTV available" checked={flags.cctv} />
             <CheckboxItem label="Police called" checked={flags.police} />
@@ -349,7 +349,7 @@ export default function IncidentReportView() {
 
         {/* 04 PERSONS INVOLVED + WITNESSES */}
         <div>
-          <div className="flex items-center justify-between border-b border-neutral-300 pb-2 mb-3 mt-4">
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-neutral-300 pb-2 mb-3 mt-4">
             <div className="flex items-center gap-2">
               <span className="bg-[#00a8cc] text-white text-xs font-bold px-2 py-0.5 rounded-sm">04</span>
               <span className="text-sm font-bold text-[#102c57]">PERSONS INVOLVED + WITNESSES</span>
@@ -357,8 +357,8 @@ export default function IncidentReportView() {
             <span className="text-[9px] text-muted-foreground uppercase tracking-wider">Add primary involved parties, witnesses, officers, or employees.</span>
           </div>
 
-          <div className="border border-[#c8d7e6] rounded-md overflow-hidden bg-white">
-            <table className="w-full text-left text-xs border-collapse">
+          <div className="border border-[#c8d7e6] rounded-md overflow-x-auto print:overflow-visible bg-white">
+            <table className="w-full min-w-[30rem] print:min-w-0 text-left text-xs border-collapse">
               <thead>
                 <tr className="bg-[#102c57] text-white font-bold">
                   <th className="p-2 border-b border-[#c8d7e6] font-semibold w-1/4">FULL NAME</th>
@@ -399,7 +399,7 @@ export default function IncidentReportView() {
 
         {/* 05 INCIDENT NARRATIVE */}
         <div>
-          <div className="flex items-center justify-between border-b border-neutral-300 pb-2 mb-3 mt-4">
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-neutral-300 pb-2 mb-3 mt-4">
             <div className="flex items-center gap-2">
               <span className="bg-[#00a8cc] text-white text-xs font-bold px-2 py-0.5 rounded-sm">05</span>
               <span className="text-sm font-bold text-[#102c57]">INCIDENT NARRATIVE</span>
@@ -418,7 +418,7 @@ export default function IncidentReportView() {
         {/* 06 ATTACHED EVIDENCE */}
         {incident.images && incident.images.length > 0 && (
           <div className="page-break-before">
-            <div className="flex items-center justify-between border-b border-neutral-300 pb-2 mb-3 mt-4">
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-neutral-300 pb-2 mb-3 mt-4">
               <div className="flex items-center gap-2">
                 <span className="bg-[#00a8cc] text-white text-xs font-bold px-2 py-0.5 rounded-sm">06</span>
                 <span className="text-sm font-bold text-[#102c57]">ATTACHED EVIDENCE / MEDIA</span>

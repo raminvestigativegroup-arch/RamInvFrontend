@@ -110,6 +110,16 @@ const PERMISSION_MODULES = [
     ]
   },
   {
+    title: "Patrol Reports",
+    baseKey: "patrol",
+    actions: [
+      { action: "create", label: "Submit Patrol Report", desc: "Submit patrol reports with photos (guard app)" },
+      { action: "view", label: "View Patrol Reports", desc: "Review patrol report photos and descriptions" },
+      { action: "edit", label: "Edit Patrol Report", desc: "Update the description of a patrol report" },
+      { action: "delete", label: "Delete Patrol Report", desc: "Remove patrol reports and their photos" },
+    ]
+  },
+  {
     title: "Hours Tracking",
     baseKey: "hour",
     actions: [
@@ -432,7 +442,7 @@ const RolesPermissions = () => {
 
   if (!hasViewPermission) {
     return (
-      <div className="p-6">
+      <div className="p-4 sm:p-6">
         <StateMessage
           type="error"
           title="Access Denied"
@@ -443,7 +453,7 @@ const RolesPermissions = () => {
   }
 
   return (
-    <div className="p-6 space-y-6">
+    <div className="p-4 sm:p-6 space-y-6">
       <div className="module-page-header">
         <div>
           <h1 className="module-page-title">Roles & Permissions</h1>

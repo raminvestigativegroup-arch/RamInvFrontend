@@ -3,6 +3,9 @@
  * Reproduces the exact official report format shown in the company template.
  */
 import { jsPDF } from 'jspdf';
+// Imported as a module so Vite resolves it to the correct built asset URL (hashed/moved
+// out of /src in production) instead of a hardcoded dev-server-only path.
+import logoUrl from '@/assets/logo.png';
 
 // ─── Color Palette (matching the RAM template) ─────────────────────────────
 const RAM_BLUE     = [24, 76, 120] as const;    // Label color
@@ -377,7 +380,7 @@ export async function downloadIncidentReportPDF(
   // Load logo via fetch
   let logoDataUrl: string | null = null;
   try {
-    logoDataUrl = await fetchImageAsBase64('/src/assets/logo.png');
+    logoDataUrl = await fetchImageAsBase64(logoUrl);
   } catch (err) {
     console.error('Failed to load logo on frontend:', err);
   }
@@ -547,7 +550,12 @@ export async function downloadIncidentReportPDF(
 
   // ── 05. INCIDENT NARRATIVE
   y = drawSectionHeader(doc, y, '05', 'INCIDENT NARRATIVE', 'Objective sequence of events: who, what, when, where, and how.');
-  
+
+  // splitTextToSize measures text width using whatever font/size is currently set on the
+  // doc, so it must match the font/size actually used to render each line below (7.5pt
+  // normal) — otherwise the wrapped lines can come out wider than the box and overflow it.
+  doc.setFont(FONT_NORMAL, 'normal');
+  doc.setFontSize(7.5);
   const narrativeLines = doc.splitTextToSize(textData.narrative || 'No narrative provided.', CONTENT_W - 8);
   let yBoxStart = y;
   

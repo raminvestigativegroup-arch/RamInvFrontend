@@ -3,6 +3,7 @@ import { useNavigate, Link } from "react-router-dom";
 import { Shield, Mail, Lock, Eye, EyeOff } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import authService from "@/services/authService";
+import { clearUserCache } from "@/lib/queryClient";
 import logo from "@/assets/logo.png";
 import { Button } from "@/components/ui/button";
 
@@ -44,6 +45,8 @@ const Login = () => {
     try {
       const response = await authService.login(email, password);
 
+      // Start the new session with an empty cache, never the previous user's data
+      clearUserCache();
       localStorage.setItem("user", JSON.stringify(response.data));
       localStorage.setItem("accessToken", response.accessToken || response.token || "");
       localStorage.setItem("refreshToken", response.refreshToken || "");

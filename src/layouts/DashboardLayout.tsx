@@ -1,11 +1,12 @@
 import { useState, useEffect } from "react";
-import { NavLink, useNavigate, Outlet, useLocation } from "react-router-dom";
+import { NavLink, useNavigate, Outlet, useLocation, Navigate } from "react-router-dom";
 import {
   LayoutDashboard, Users, MapPin, FileWarning, Calendar,
   Clock, Bell, Settings, Shield, FileText, ChevronLeft,
-  ChevronRight, LogOut, ShieldCheck, UserCog, Camera, UserPlus,
+  ChevronRight, LogOut, ShieldCheck, UserCog, Camera, UserPlus, Menu, ClipboardList,
 } from "lucide-react";
 import authService from "@/services/authService";
+import { isManagerUser, isManagerPathAllowed, MANAGER_NAV_PATHS } from "@/lib/currentUser";
 import logoImg from "@/assets/logo.png";
 import {
   AlertDialog,
@@ -17,6 +18,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { Sheet, SheetContent, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 
 const navSections = [
   {
@@ -51,7 +53,8 @@ const navSections = [
     title: "COMPLIANCE",
     items: [
       { path: "/dashboard/compliance", label: "Compliance & Documents", icon: ShieldCheck, permission: "compliance" },
-      { path: "/dashboard/guard-photos", label: "Uniform Compliance", icon: Camera, permission: "guard" }
+      { path: "/dashboard/guard-photos", label: "Uniform Compliance", icon: Camera, permission: "guard" },
+      { path: "/dashboard/patrol-reports", label: "Patrol Report", icon: ClipboardList, permission: "patrol" }
     ]
   },
   {
@@ -66,8 +69,14 @@ const navSections = [
 const DashboardLayout = () => {
   const [collapsed, setCollapsed] = useState(false);
   const [showLogoutDialog, setShowLogoutDialog] = useState(false);
+  // Below 1024px the sidebar becomes a slide-in drawer opened from the top bar's menu button
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const navigate = useNavigate();
   const { pathname } = useLocation();
+
+  useEffect(() => {
+    setMobileNavOpen(false);
+  }, [pathname]);
 
   const [user, setUser] = useState(() => {
     const userStr = localStorage.getItem("user");
@@ -108,8 +117,14 @@ const DashboardLayout = () => {
 
   const permissions = user?.permissions || [];
 
+  // Managers get a fixed portal (Dashboard, Guards, Sites, Scheduling, Settings, Logout) regardless
+  // of the permission strings on their role; any other URL sends them back to the dashboard.
+  const isManager = isManagerUser(user);
+  const managerBlocked = isManager && !isManagerPathAllowed(pathname);
+
   const filteredNavSections = navSections.map((section) => {
     const filteredItems = section.items.filter((item) => {
+      if (isManager) return MANAGER_NAV_PATHS.includes(item.path);
       if (user?.role === "admin") return true;
 
       // If not compliant, only show Compliance page
@@ -131,6 +146,7 @@ const DashboardLayout = () => {
 
   const hasSettingsPermission =
     isCompliant && (
+      isManager ||
       user?.role === "admin" ||
       permissions.includes("setting") ||
       permissions.includes("view_setting")
@@ -142,25 +158,9 @@ const DashboardLayout = () => {
     navigate("/login");
   };
 
-  return (
-    <div className="flex h-screen overflow-hidden bg-background">
-      <aside
-        className={`relative flex flex-col bg-sidebar border-r border-sidebar-border text-sidebar-foreground transition-all duration-300 ${collapsed ? "w-[72px]" : "w-64"
-          }`}
-      >
-        {/* Floating Toggle Button */}
-        <button
-          onClick={() => setCollapsed(!collapsed)}
-          className="absolute top-5 -right-3.5 z-50 flex h-7 w-7 items-center justify-center rounded-full border border-border bg-card text-muted-foreground shadow-sm hover:text-primary hover:bg-secondary transition-all duration-200 focus:outline-none"
-          title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-        >
-          {collapsed ? (
-            <ChevronRight className="h-4 w-4" />
-          ) : (
-            <ChevronLeft className="h-4 w-4" />
-          )}
-        </button>
-
+  // Sidebar content, shared by the fixed desktop sidebar and the mobile drawer
+  const renderSidebar = (collapsed: boolean) => (
+    <>
         {/* Logo Header — centered */}
         <div
           className={`shrink-0 flex flex-col items-center justify-center py-1.5 border-b border-sidebar-border ${collapsed ? "px-0 w-full" : "px-3"}`}
@@ -240,7 +240,10 @@ const DashboardLayout = () => {
             </NavLink>
           )}
           <button
-            onClick={() => setShowLogoutDialog(true)}
+            onClick={() => {
+              setMobileNavOpen(false);
+              setShowLogoutDialog(true);
+            }}
             className={`flex items-center rounded-lg text-sm font-medium transition-all duration-150 ${collapsed ? "justify-center px-0 w-10 h-10 mx-auto gap-0" : "gap-3 px-3 py-2.5 w-full"
               } text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground`}
           >
@@ -253,11 +256,59 @@ const DashboardLayout = () => {
             </span>
           </button>
         </div>
+    </>
+  );
+
+  return (
+    <div className="flex flex-col lg:flex-row h-[100dvh] overflow-hidden bg-background">
+      {/* Top bar (phones & tablets): menu button + logo */}
+      <header className="lg:hidden shrink-0 flex items-center gap-3 h-14 px-3 bg-sidebar border-b border-sidebar-border">
+        <button
+          onClick={() => setMobileNavOpen(true)}
+          className="flex h-10 w-10 items-center justify-center rounded-lg text-sidebar-foreground hover:bg-sidebar-accent transition-colors focus:outline-none focus:ring-2 focus:ring-primary"
+          aria-label="Open navigation menu"
+        >
+          <Menu className="h-5 w-5" />
+        </button>
+        <img src={logoImg} alt="RAM Investigative Group Inc." className="h-10 w-auto max-w-[140px] object-contain" />
+      </header>
+
+      {/* Fixed, collapsible sidebar (desktop) */}
+      <aside
+        className={`relative hidden lg:flex shrink-0 flex-col bg-sidebar border-r border-sidebar-border text-sidebar-foreground transition-all duration-300 ${collapsed ? "w-[72px]" : "w-64"
+          }`}
+      >
+        {/* Floating Toggle Button */}
+        <button
+          onClick={() => setCollapsed(!collapsed)}
+          className="absolute top-5 -right-3.5 z-50 flex h-7 w-7 items-center justify-center rounded-full border border-border bg-card text-muted-foreground shadow-sm hover:text-primary hover:bg-secondary transition-all duration-200 focus:outline-none"
+          title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+        >
+          {collapsed ? (
+            <ChevronRight className="h-4 w-4" />
+          ) : (
+            <ChevronLeft className="h-4 w-4" />
+          )}
+        </button>
+
+        {renderSidebar(collapsed)}
       </aside>
 
+      {/* Navigation drawer (phones & tablets) */}
+      <Sheet open={mobileNavOpen} onOpenChange={setMobileNavOpen}>
+        <SheetContent
+          side="left"
+          className="lg:hidden flex flex-col gap-0 p-0 w-72 max-w-[85vw] sm:max-w-[18rem] bg-sidebar text-sidebar-foreground"
+        >
+          <SheetTitle className="sr-only">Navigation</SheetTitle>
+          <SheetDescription className="sr-only">Main navigation menu</SheetDescription>
+          {renderSidebar(false)}
+        </SheetContent>
+      </Sheet>
+
       {/* Main Content */}
-      <main className="flex-1 overflow-y-auto">
-        <Outlet />
+      <main className="flex-1 min-w-0 overflow-y-auto">
+        {managerBlocked ? <Navigate to="/dashboard" replace /> : <Outlet />}
       </main>
 
       {/* Logout Confirmation Dialog */}

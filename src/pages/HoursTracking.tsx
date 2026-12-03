@@ -275,7 +275,7 @@ const HoursTracking = () => {
 
   if (!hasViewPermission) {
     return (
-      <div className="p-6">
+      <div className="p-4 sm:p-6">
         <StateMessage
           type="error"
           title="Access Denied"
@@ -312,7 +312,7 @@ const HoursTracking = () => {
 
   return (
     <TooltipProvider>
-      <div className="p-6 space-y-6">
+      <div className="p-4 sm:p-6 space-y-6">
         {/* Page Header */}
         <div className="module-page-header">
           <div>

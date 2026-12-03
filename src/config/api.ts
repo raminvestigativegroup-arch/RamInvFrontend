@@ -217,6 +217,14 @@ export const api = {
     },
   },
 
+  // Patrol reports (guards submit from the mobile app; web users review them here)
+  patrolReports: {
+    list: (params?: any) => httpClient.get("/patrol-reports", { params }),
+    getById: (id: string) => httpClient.get(`/patrol-reports/${id}`),
+    delete: (id: string) => httpClient.delete(`/patrol-reports/${id}`),
+    deleteImage: (id: string, imageId: string) => httpClient.delete(`/patrol-reports/${id}/images/${imageId}`),
+  },
+
   // Reports
   reports: {
     list: (params?: any) => httpClient.get("/reports", { params }),

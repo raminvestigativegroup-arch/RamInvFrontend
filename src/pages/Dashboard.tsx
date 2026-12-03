@@ -22,6 +22,7 @@ import LiveMapView from "@/features/dashboard/components/LiveMapView";
 import GuardStatusPanel from "@/features/dashboard/components/GuardStatusPanel";
 import RecentIncidents from "@/features/dashboard/components/RecentIncidents";
 import ComplianceAlerts from "@/features/dashboard/components/ComplianceAlerts";
+import { isManagerUser } from "@/lib/currentUser";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Maximize2 } from "lucide-react";
 import { dashboardService, DashboardKpis } from "@/services/dashboardService";
@@ -84,7 +85,7 @@ const Dashboard = () => {
   });
 
   return (
-    <div className="p-6 space-y-6 max-w-full">
+    <div className="p-4 sm:p-6 space-y-6 max-w-full">
       {/* Header */}
       <div className="module-page-header">
         <div>
@@ -108,15 +109,15 @@ const Dashboard = () => {
       )}
 
       <KpiCards kpis={kpis} loading={loading} />
-      <HoursSummary kpis={kpis} loading={loading} />
+      {!isManagerUser(user) && <HoursSummary kpis={kpis} loading={loading} />}
 
       {/* Map & Guard Status */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        <div className="lg:col-span-2 relative group flex flex-col min-h-[400px] overflow-hidden rounded-xl">
+      <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
+        <div className="xl:col-span-2 relative group flex flex-col min-h-[340px] sm:min-h-[400px] overflow-hidden rounded-xl">
           <LiveMapView selectedGuardId={selectedGuardId} onSelectGuard={setSelectedGuardId} guards={guardStatusList} sites={siteList} />
           <button
             onClick={() => setMapFullscreen(true)}
-            className="absolute top-12 right-3 z-10 p-2 bg-card/90 border border-border rounded-lg shadow-md hover:bg-accent transition-colors opacity-0 group-hover:opacity-100"
+            className="absolute top-12 right-3 z-10 p-2 bg-card/90 border border-border rounded-lg shadow-md hover:bg-accent transition-colors opacity-0 group-hover:opacity-100 [@media(hover:none)]:opacity-100"
             title="Expand Map"
           >
             <Maximize2 className="w-4 h-4 text-foreground" />
@@ -128,18 +129,18 @@ const Dashboard = () => {
       </div>
 
       <RecentIncidents />
-      <ComplianceAlerts />
+      {!isManagerUser(user) && <ComplianceAlerts />}
 
       {/* Fullscreen Map Dialog */}
       <Dialog open={mapFullscreen} onOpenChange={setMapFullscreen}>
         <DialogContent className="max-w-[95vw] w-[95vw] h-[90vh] p-0 overflow-hidden">
-          <div className="h-full flex">
+          <div className="h-full flex flex-col lg:flex-row">
             {/* Map area */}
-            <div className="flex-1 relative flex flex-col">
+            <div className="flex-1 min-h-0 relative flex flex-col">
               <LiveMapView selectedGuardId={selectedGuardId} onSelectGuard={setSelectedGuardId} guards={guardStatusList} sites={siteList} />
             </div>
             {/* Guard real-time panel */}
-            <div className="w-80 border-l border-border bg-card overflow-y-auto">
+            <div className="w-full lg:w-80 max-h-[45%] lg:max-h-none shrink-0 border-t lg:border-t-0 lg:border-l border-border bg-card overflow-y-auto">
               <div className="p-4 border-b border-border">
                 <h3 className="text-sm font-semibold text-foreground">Real-Time Guard Data</h3>
                 <p className="text-xs text-muted-foreground mt-0.5">Live status from GPS tracking</p>

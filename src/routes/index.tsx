@@ -6,6 +6,8 @@ import Dashboard from "@/pages/Dashboard";
 import GuardManagement from "@/pages/GuardManagement";
 import GuardPhotosList from "@/pages/GuardPhotosList";
 import GuardPhotosDetail from "@/pages/GuardPhotosDetail";
+import PatrolReports from "@/pages/PatrolReports";
+import PatrolReportDetail from "@/pages/PatrolReportDetail";
 import ManagerManagement from "@/pages/ManagerManagement";
 import SiteManagement from "@/pages/SiteManagement";
 import IncidentManagement from "@/pages/IncidentManagement";
@@ -155,6 +157,8 @@ export const AppRoutes = () => {
           <Route path="guards" element={<GuardManagement />} />
           <Route path="guard-photos" element={<GuardPhotosList />} />
           <Route path="guard-photos/:guardId" element={<GuardPhotosDetail />} />
+          <Route path="patrol-reports" element={<PatrolReports />} />
+          <Route path="patrol-reports/:reportId" element={<PatrolReportDetail />} />
           <Route path="managers" element={<ManagerManagement />} />
           <Route path="sites" element={<SiteManagement />} />
           <Route path="incidents" element={<IncidentManagement />} />
@@ -186,6 +190,8 @@ export const AppRoutes = () => {
           <Route path="guards" element={<GuardManagement />} />
           <Route path="guard-photos" element={<GuardPhotosList />} />
           <Route path="guard-photos/:guardId" element={<GuardPhotosDetail />} />
+          <Route path="patrol-reports" element={<PatrolReports />} />
+          <Route path="patrol-reports/:reportId" element={<PatrolReportDetail />} />
           <Route path="managers" element={<ManagerManagement />} />
           <Route path="sites" element={<SiteManagement />} />
           <Route path="incidents" element={<IncidentManagement />} />

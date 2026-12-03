@@ -42,9 +42,9 @@ const AlertDialogContent = React.forwardRef<
     <AlertDialogPrimitive.Content
       ref={ref}
       className={cn(
-        "fixed left-[50%] top-[50%] z-50 w-full max-w-md translate-x-[-50%] translate-y-[-50%]",
+        "fixed left-[50%] top-[50%] z-50 w-[calc(100%-1.5rem)] sm:w-full max-w-md max-h-[90dvh] translate-x-[-50%] translate-y-[-50%]",
         "flex flex-col",
-        "bg-white border border-border/60 shadow-2xl sm:rounded-xl overflow-hidden",
+        "bg-white border border-border/60 shadow-2xl rounded-xl overflow-hidden",
         "duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out",
         "data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
         "data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95",
@@ -65,7 +65,7 @@ AlertDialogContent.displayName = AlertDialogPrimitive.Content.displayName;
 /** Fixed white header with bottom border */
 const AlertDialogHeader = ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) => (
   <div
-    className={cn("shrink-0 flex flex-col gap-2 bg-white px-6 py-4 border-b border-border/60", className)}
+    className={cn("shrink-0 flex flex-col gap-2 bg-white px-4 sm:px-6 py-4 border-b border-border/60", className)}
     {...props}
   />
 );
@@ -74,7 +74,7 @@ AlertDialogHeader.displayName = "AlertDialogHeader";
 /** Fixed white footer with top border and right-aligned actions */
 const AlertDialogFooter = ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) => (
   <div
-    className={cn("shrink-0 flex items-center justify-end gap-3 bg-white px-6 py-4 border-t border-border/60", className)}
+    className={cn("shrink-0 flex flex-wrap items-center justify-end gap-3 bg-white px-4 sm:px-6 py-4 border-t border-border/60", className)}
     {...props}
   />
 );

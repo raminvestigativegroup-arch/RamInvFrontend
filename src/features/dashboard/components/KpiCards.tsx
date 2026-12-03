@@ -109,10 +109,12 @@ const KpiCards = ({ kpis, loading }: KpiCardsProps) => {
     },
   ];
 
-  const cards = isManager ? allCards.filter((c) => c.label !== "Sites Covered") : allCards;
+  // Compliance isn't part of the manager portal, so managers don't get its card (or the Sites one)
+  const cards = isManager ? allCards.filter((c) => c.label !== "Sites Covered" && c.label !== "Compliance Alerts") : allCards;
 
+  // auto-fit: as many cards per row as fit (min 15rem each), whatever the screen or sidebar width
   return (
-    <div className={`grid grid-cols-1 sm:grid-cols-2 ${isManager ? "lg:grid-cols-3" : "lg:grid-cols-4"} gap-5`}>
+    <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))] gap-4 sm:gap-5">
       {cards.map((card) => {
         const Icon = card.icon;
         return (
@@ -128,12 +130,12 @@ const KpiCards = ({ kpis, loading }: KpiCardsProps) => {
             <div className={`absolute -bottom-6 -right-6 w-24 h-24 rounded-full ${card.colors.blurBg} blur-xl group-hover:scale-150 transition-all duration-500 opacity-30 dark:opacity-20 pointer-events-none`} />
 
             {/* Header Content */}
-            <div className="flex items-start justify-between relative z-10">
+            <div className="flex items-start justify-between gap-2 relative z-10">
               <div className={`w-10 h-10 rounded-xl ${card.colors.bgIcon} flex items-center justify-center shrink-0 border border-border/50 transition-transform duration-300 group-hover:scale-110`}>
                 <Icon className={`w-5 h-5 ${card.colors.text}`} />
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center justify-end gap-2 min-w-0">
                 {/* Status Badge */}
                 <div className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold tracking-wide border ${card.badgeColor} flex items-center gap-1 relative`}>
                   {card.isPulse && (

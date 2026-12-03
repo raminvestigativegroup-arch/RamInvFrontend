@@ -3,8 +3,9 @@ import { LIST_QUERY_OPTIONS } from "@/config/queryCache";
 import { useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { api, API_BASE_URL } from "@/config/api";
-import { Search, Mail, Phone, MapPin, Camera, Loader2, Users } from "lucide-react";
+import { Mail, Phone, MapPin, Camera, Loader2, Users } from "lucide-react";
 import StateMessage from "@/components/common/StateMessage";
+import TableToolbar from "@/components/common/TableToolbar";
 import SelectDropdown from "@/components/common/SelectDropdown";
 import TablePagination from "@/components/common/TablePagination";
 import SortButton from "@/components/common/SortButton";
@@ -199,7 +200,7 @@ const GuardPhotosList = () => {
   const { guards, pagination } = guardData;
 
   return (
-    <div className="p-6 space-y-6">
+    <div className="p-4 sm:p-6 space-y-6">
       {/* Page Header */}
       <div className="module-page-header">
         <div>
@@ -210,19 +211,17 @@ const GuardPhotosList = () => {
         </div>
       </div>
 
-      {/* Toolbar */}
-      <div className="flex flex-col md:flex-row gap-3 items-center justify-between p-4 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs">
-        <div className="relative w-full md:w-80">
-          <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-          <input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search guards..."
-            className="pl-9 pr-4 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 h-[38px] rounded-lg text-sm w-full placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-primary"
-          />
-        </div>
-
-        <div className="flex flex-wrap gap-2 w-full md:w-auto justify-end items-center">
+      <TableToolbar
+        search={search}
+        onSearchChange={setSearch}
+        searchPlaceholder="Search guards..."
+        hasActiveFilters={verifiedFilter !== "all" || siteFilter !== "all" || complianceFilter !== "all"}
+        onResetFilters={() => {
+          setVerifiedFilter("all");
+          setSiteFilter("all");
+          setComplianceFilter("all");
+        }}
+      >
           <SelectDropdown
             value={verifiedFilter}
             onChange={setVerifiedFilter}
@@ -260,22 +259,7 @@ const GuardPhotosList = () => {
             className="w-full sm:w-[150px]"
           />
 
-          {(verifiedFilter !== "all" || siteFilter !== "all" || complianceFilter !== "all") && (
-            <Button
-              onClick={() => {
-                setVerifiedFilter("all");
-                setSiteFilter("all");
-                setComplianceFilter("all");
-              }}
-              variant="ghost"
-              size="sm"
-              className="text-xs h-[38px] font-semibold text-slate-500 hover:text-slate-700"
-            >
-              Reset
-            </Button>
-          )}
-        </div>
-      </div>
+      </TableToolbar>
 
       {/* Content */}
       {isLoading && (

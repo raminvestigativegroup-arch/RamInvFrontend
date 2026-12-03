@@ -297,13 +297,26 @@
     outline: none !important;
   }
 
+  /* Page header: pages use p-4 (phones) / p-6 (sm+) padding, so the header bleeds out by the same amount.
+     It wraps (title above, actions below) instead of overflowing on narrow screens, and only sticks to
+     the top from sm up — pinned on a phone it would cover a third of the screen. */
   .module-page-header {
-    @apply flex items-center justify-between sticky top-0 z-20 bg-white dark:bg-card border-b border-border/70 py-4 -mx-6 px-6 transition-all;
-    margin-top: -1.5rem !important;
+    @apply flex flex-wrap items-center justify-between gap-x-4 gap-y-3 sm:sticky top-0 z-20 bg-white dark:bg-card border-b border-border/70 py-3 sm:py-4 -mx-4 px-4 sm:-mx-6 sm:px-6 transition-all;
+    margin-top: -1rem !important;
+  }
+
+  @media (min-width: 640px) {
+    .module-page-header {
+      margin-top: -1.5rem !important;
+    }
+  }
+
+  .module-page-header > :first-child {
+    min-width: 0;
   }
 
   .module-page-title {
-    @apply text-2xl font-bold tracking-tight text-foreground;
+    @apply text-xl sm:text-2xl font-bold tracking-tight text-foreground;
   }
 
   .bg-card {
@@ -315,12 +328,14 @@
   }
 
   .data-table {
-    @apply w-full bg-card rounded-[var(--radius)] border border-border overflow-hidden;
+    @apply w-full bg-card rounded-[var(--radius)] border border-border overflow-x-auto;
     box-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.08), 0 2px 8px -1px rgba(0, 0, 0, 0.04) !important;
   }
 
   .data-table table {
     width: 100%;
+    /* Below this width the table scrolls sideways (inside .data-table) instead of squeezing its columns */
+    min-width: 44rem;
     border-collapse: collapse;
   }
 

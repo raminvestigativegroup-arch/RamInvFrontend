@@ -121,6 +121,10 @@ const GuardPhotosDetail = () => {
   const [isSharing, setIsSharing] = useState(false);
   const { toast } = useToast();
 
+  // Returns null (instead of the plain remote URL) on any failure to watermark the photo,
+  // so callers never mistake a bare "https://..." string for actual image data — passing
+  // that straight into jsPDF's addImage (which expects base64 image data, not a URL) is
+  // what used to produce a corrupted/black image filling the whole PDF page.
   const createWatermarkedImage = (
     imgUrl: string,
     details: {
@@ -129,7 +133,7 @@ const GuardPhotosDetail = () => {
       dateTime: string;
       gps: string;
     }
-  ): Promise<string> => {
+  ): Promise<string | null> => {
     return new Promise((resolve) => {
       const img = new window.Image();
       img.crossOrigin = "anonymous";
@@ -139,7 +143,7 @@ const GuardPhotosDetail = () => {
         canvas.height = img.naturalHeight || img.height;
         const ctx = canvas.getContext("2d");
         if (!ctx) {
-          resolve(imgUrl);
+          resolve(null);
           return;
         }
 
@@ -191,10 +195,17 @@ const GuardPhotosDetail = () => {
           ctx.fillText(line, rectX + padding, rectY + padding + index * lineHeight);
         });
 
-        resolve(canvas.toDataURL("image/jpeg", 0.95));
+        try {
+          resolve(canvas.toDataURL("image/jpeg", 0.95));
+        } catch (err) {
+          // Canvas is "tainted" (e.g. the image host doesn't send CORS headers), so pixel
+          // data can't be read out of it.
+          console.error("Canvas export failed (likely a CORS-tainted canvas):", err);
+          resolve(null);
+        }
       };
       img.onerror = () => {
-        resolve(imgUrl);
+        resolve(null);
       };
       img.src = imgUrl;
     });
@@ -209,12 +220,35 @@ const GuardPhotosDetail = () => {
           ? `${activePhoto.latitude.toFixed(6)}, ${activePhoto.longitude.toFixed(6)}`
           : "N/A";
 
+      const buildTextFallbackPdf = () => {
+        const pdf = new jsPDF();
+        pdf.text("Clock-In Photo Audit Details", 10, 10);
+        pdf.text(`Guard: ${guard?.name || "N/A"}`, 10, 20);
+        pdf.text(`Location: ${activePhoto.siteName}`, 10, 30);
+        pdf.text(`Date/Time: ${activePhoto.date} ${activePhoto.time}`, 10, 40);
+        pdf.text(`GPS: ${gpsText}`, 10, 50);
+        pdf.save(`Audit_${(guard?.name || "Guard").replace(/\s+/g, "_")}_details.pdf`);
+        setIsDownloading(false);
+        toast({
+          title: "PDF Downloaded",
+          description: "Audit photo details PDF downloaded (fallback text mode).",
+        });
+      };
+
       const stampedDataUrl = await createWatermarkedImage(activePhoto.url, {
         guardName: guard?.name || "N/A",
         siteName: activePhoto.siteName,
         dateTime: `${activePhoto.date} ${activePhoto.time}`,
         gps: gpsText,
       });
+
+      if (!stampedDataUrl) {
+        // Watermarking failed (e.g. the photo host doesn't allow cross-origin canvas
+        // reads) — fall back to the text-only PDF instead of feeding a non-image value
+        // into jsPDF, which would otherwise render as a corrupted/black page.
+        buildTextFallbackPdf();
+        return;
+      }
 
       const img = new window.Image();
       img.onload = () => {
@@ -238,20 +272,7 @@ const GuardPhotosDetail = () => {
           description: "Audit photo PDF has been successfully downloaded.",
         });
       };
-      img.onerror = () => {
-        const pdf = new jsPDF();
-        pdf.text("Clock-In Photo Audit Details", 10, 10);
-        pdf.text(`Guard: ${guard?.name || "N/A"}`, 10, 20);
-        pdf.text(`Location: ${activePhoto.siteName}`, 10, 30);
-        pdf.text(`Date/Time: ${activePhoto.date} ${activePhoto.time}`, 10, 40);
-        pdf.text(`GPS: ${gpsText}`, 10, 50);
-        pdf.save(`Audit_${(guard?.name || "Guard").replace(/\s+/g, "_")}_details.pdf`);
-        setIsDownloading(false);
-        toast({
-          title: "PDF Downloaded",
-          description: "Audit photo details PDF downloaded (fallback text mode).",
-        });
-      };
+      img.onerror = buildTextFallbackPdf;
       img.src = stampedDataUrl;
     } catch (err) {
       console.error("PDF generation failed:", err);
@@ -390,7 +411,7 @@ const GuardPhotosDetail = () => {
   };
 
   return (
-    <div className="p-6 space-y-6">
+    <div className="p-4 sm:p-6 space-y-6">
       {/* Page Header */}
       <div className="module-page-header">
         <div className="flex items-center gap-3">
