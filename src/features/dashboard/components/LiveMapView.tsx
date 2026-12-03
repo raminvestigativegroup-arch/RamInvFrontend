@@ -199,7 +199,10 @@ const LiveMapView = ({ onSelectGuard, selectedGuardId, guards: dynamicGuards, si
     });
 
     // 3. Pan and Zoom center handling
-    if (selectedGuardId) {
+    // Only follow the selected guard when no specific site is chosen — otherwise picking a
+    // site in the dropdown would never move the camera, since it would stay locked onto the
+    // previously selected guard's position regardless of the new site filter.
+    if (selectedGuardId && siteFilter === "all") {
       const selGuard = activeGuardsList.find(g => String(g.id) === String(selectedGuardId));
       if (selGuard) {
         const assignedSite = activeSites.find(s => s.name === selGuard.site);
@@ -289,7 +292,10 @@ const LiveMapView = ({ onSelectGuard, selectedGuardId, guards: dynamicGuards, si
       </div>
 
       {/* Map display */}
-      <div className="relative flex-1 min-h-0">
+      {/* isolate: Google Maps assigns very high inline z-indexes to its own internal panes
+          (e.g. during marker/pan updates). Without a dedicated stacking context here, those
+          panes can escape and render above page UI like the Site Filter dropdown. */}
+      <div className="relative flex-1 min-h-0 isolate">
         {loaded ? (
           // Real Google Map
           <div ref={mapRef} className="w-full h-full" />
