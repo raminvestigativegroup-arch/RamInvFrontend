@@ -6,6 +6,7 @@ import { jsPDF } from 'jspdf';
 // Imported as a module so Vite resolves it to the correct built asset URL (hashed/moved
 // out of /src in production) instead of a hardcoded dev-server-only path.
 import logoUrl from '@/assets/logo.png';
+import { resolveImageSrc } from './imageProxy';
 
 // ─── Color Palette (matching the RAM template) ─────────────────────────────
 const RAM_BLUE     = [24, 76, 120] as const;    // Label color
@@ -63,9 +64,17 @@ interface WitnessRow {
 // Helper: Convert URL to base64 via fetch
 async function fetchImageAsBase64(url: string): Promise<string | null> {
   try {
-    const resp = await fetch(url);
-    if (!resp.ok) return null;
-    const blob = await resp.blob();
+    // Bucket photos have no CORS headers; go through the API image proxy (other URLs are fetched directly)
+    const resolved = await resolveImageSrc(url);
+    if (!resolved) return null;
+    let blob: Blob;
+    try {
+      const resp = await fetch(resolved.src);
+      if (!resp.ok) return null;
+      blob = await resp.blob();
+    } finally {
+      resolved.release();
+    }
     return new Promise((resolve) => {
       const reader = new FileReader();
       reader.onloadend = () => resolve(reader.result as string);
@@ -228,7 +237,19 @@ function drawFieldsRow(doc: jsPDF, y: number, fields: { label: string; value: st
     doc.setFontSize(7.5);
     doc.setTextColor(...BLACK);
     const cleanValue = field.value && field.value !== 'N/A' && field.value !== 'undefined' ? field.value : 'Select...';
-    doc.text(cleanValue, currentX + 2, y + 6.8);
+    // Keep the value inside its box: shrink the font down to 5pt, then cut with an ellipsis
+    const maxW = w - 2 - 4;
+    let valueText = String(cleanValue);
+    let fs = 7.5;
+    while (fs > 5 && doc.getTextWidth(valueText) > maxW) {
+      fs -= 0.5;
+      doc.setFontSize(fs);
+    }
+    if (doc.getTextWidth(valueText) > maxW) {
+      while (valueText.length > 1 && doc.getTextWidth(valueText + '…') > maxW) valueText = valueText.slice(0, -1);
+      valueText = valueText.trimEnd() + '…';
+    }
+    doc.text(valueText, currentX + 2, y + 6.8);
 
     currentX += w;
   }

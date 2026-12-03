@@ -1,4 +1,5 @@
 import { jsPDF } from "jspdf";
+import { resolveImageSrc } from "./imageProxy";
 
 export interface PhotoStampDetails {
   guardName: string;
@@ -14,10 +15,13 @@ export const formatGps = (lat?: number | null, lng?: number | null): string =>
 // Uniform Compliance audit photo. Resolves null when the canvas can't be exported (e.g. the image host
 // sends no CORS headers), so callers never feed a plain URL into jsPDF.
 export const createStampedImage = (imgUrl: string, details: PhotoStampDetails): Promise<string | null> =>
-  new Promise((resolve) => {
+  new Promise(async (resolve) => {
+    const resolved = await resolveImageSrc(imgUrl);
+    if (!resolved) return resolve(null);
     const img = new window.Image();
     img.crossOrigin = "anonymous";
     img.onload = () => {
+      resolved.release();
       const canvas = document.createElement("canvas");
       canvas.width = img.naturalWidth || img.width;
       canvas.height = img.naturalHeight || img.height;
@@ -57,8 +61,11 @@ export const createStampedImage = (imgUrl: string, details: PhotoStampDetails): 
         resolve(null);
       }
     };
-    img.onerror = () => resolve(null);
-    img.src = imgUrl;
+    img.onerror = () => {
+      resolved.release();
+      resolve(null);
+    };
+    img.src = resolved.src;
   });
 
 const safe = (s: string) => s.replace(/[^a-zA-Z0-9]+/g, "_");

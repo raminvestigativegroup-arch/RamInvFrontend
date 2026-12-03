@@ -11,6 +11,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { useToast } from "@/hooks/use-toast";
 import { jsPDF } from "jspdf";
+import { resolveImageSrc } from "@/lib/imageProxy";
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -134,10 +135,14 @@ const GuardPhotosDetail = () => {
       gps: string;
     }
   ): Promise<string | null> => {
-    return new Promise((resolve) => {
+    return new Promise(async (resolve) => {
+      // S3 sends no CORS headers; load bucket photos through the API image proxy so the canvas isn't tainted
+      const resolved = await resolveImageSrc(imgUrl);
+      if (!resolved) return resolve(null);
       const img = new window.Image();
       img.crossOrigin = "anonymous";
       img.onload = () => {
+        resolved.release();
         const canvas = document.createElement("canvas");
         canvas.width = img.naturalWidth || img.width;
         canvas.height = img.naturalHeight || img.height;
@@ -205,9 +210,10 @@ const GuardPhotosDetail = () => {
         }
       };
       img.onerror = () => {
+        resolved.release();
         resolve(null);
       };
-      img.src = imgUrl;
+      img.src = resolved.src;
     });
   };
 

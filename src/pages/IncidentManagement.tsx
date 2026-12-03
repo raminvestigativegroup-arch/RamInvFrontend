@@ -869,9 +869,8 @@ const IncidentManagement = () => {
                       variant="secondary"
                       size="sm"
                       onClick={async () => {
-                        if (selectedIncident?.pdfUrl) {
-                          window.open(selectedIncident.pdfUrl, '_blank');
-                        } else {
+                        {
+                          // Always build the PDF fresh (logo + wrapped text) rather than opening an old stored copy
                           setIsPdfGenerating(true);
                           try {
                             await downloadIncidentReportPDF(selectedIncident.description, selectedIncident.title, selectedIncident);
@@ -973,11 +972,7 @@ const IncidentManagement = () => {
                 onClick={async () => {
                   setIsPdfGenerating(true);
                   try {
-                    if (refinedData?.pdfUrl) {
-                      window.open(refinedData.pdfUrl, '_blank');
-                    } else {
-                      await downloadIncidentReportPDF(refinedData.refined, aiSelected.title, aiSelected);
-                    }
+                    await downloadIncidentReportPDF(refinedData.refined, aiSelected.title, aiSelected);
                   } catch (err) {
                     toast({
                       title: "PDF Error",
