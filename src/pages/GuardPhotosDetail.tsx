@@ -385,6 +385,28 @@ const GuardPhotosDetail = () => {
     enabled: !!guardId,
   });
 
+  // Days of the month being viewed in the date picker that have attendance records (shown as dots).
+  // Uses the same attendance-details API with a start/end range; one request per visited month, cached.
+  const [calendarMonth, setCalendarMonth] = useState<Date>(() => new Date(`${selectedDate}T00:00:00`));
+  const monthKey = `${calendarMonth.getFullYear()}-${String(calendarMonth.getMonth() + 1).padStart(2, "0")}`;
+  const { data: markedDates } = useQuery({
+    queryKey: ["guard-attendance-month", guardId, monthKey],
+    queryFn: async () => {
+      const lastDay = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() + 1, 0).getDate();
+      const response = await api.attendance.getDetails({
+        guardId: guardId as string,
+        startDate: `${monthKey}-01`,
+        endDate: `${monthKey}-${String(lastDay).padStart(2, "0")}`,
+      });
+      const days = new Set<string>();
+      (response.data?.details || []).forEach((d: any) => {
+        if (d?.date && Array.isArray(d.events) && d.events.length > 0) days.add(String(d.date).slice(0, 10));
+      });
+      return Array.from(days);
+    },
+    enabled: !!guardId,
+  });
+
   const guard = attendanceDetails?.guard || null;
   const results = attendanceDetails?.details || [];
 
@@ -448,6 +470,8 @@ const GuardPhotosDetail = () => {
             <DateSelect
               value={selectedDate}
               onChange={(val) => setSelectedDate(val || formatDateStr(today))}
+              markedDates={markedDates || []}
+              onMonthChange={setCalendarMonth}
               className="h-[38px] text-xs w-[150px] md:w-[180px]"
             />
           </div>

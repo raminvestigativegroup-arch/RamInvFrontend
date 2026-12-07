@@ -7,6 +7,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { TooltipText } from "@/components/common/TooltipText";
 
 
 interface DetailItem {
@@ -151,7 +152,11 @@ const EntityCard: React.FC<EntityCardProps> = ({
           {details.map((detail, index) => (
             <div key={index} className="flex items-center gap-2 text-sm text-muted-foreground">
               {detail.icon && <detail.icon className="w-3.5 h-3.5 shrink-0" />}
-              <span className="line-clamp-1">{detail.content}</span>
+              {typeof detail.content === "string" ? (
+                <TooltipText text={detail.content} className="line-clamp-1" />
+              ) : (
+                <span className="line-clamp-1 min-w-0">{detail.content}</span>
+              )}
             </div>
           ))}
         </div>

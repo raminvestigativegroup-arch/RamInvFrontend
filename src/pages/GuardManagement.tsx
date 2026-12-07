@@ -1,3 +1,4 @@
+import { TooltipText } from "@/components/common/TooltipText";
 import { useMemo, useState, useEffect } from "react";
 import { LIST_QUERY_OPTIONS } from "@/config/queryCache";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -1293,7 +1294,7 @@ const GuardManagement = () => {
                           <div className="min-w-0">
                             <h4 className="text-sm font-bold text-foreground truncate">{siteName}</h4>
                             {firstShift?.siteAddress && (
-                              <p className="text-[10px] text-muted-foreground truncate">{firstShift.siteAddress}</p>
+                              <TooltipText text={firstShift.siteAddress} className="text-[10px] text-muted-foreground truncate" />
                             )}
                           </div>
                           <span className="ml-auto shrink-0 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-secondary text-muted-foreground border border-border">

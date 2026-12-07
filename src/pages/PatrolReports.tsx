@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { LIST_QUERY_OPTIONS } from "@/config/queryCache";
 import { api } from "@/config/api";
-import { MapPin, ClipboardList, Images, Eye } from "lucide-react";
+import { MapPin, ClipboardList, Eye } from "lucide-react";
 import StateMessage from "@/components/common/StateMessage";
 import TableToolbar from "@/components/common/TableToolbar";
 import SelectDropdown from "@/components/common/SelectDropdown";
@@ -121,6 +121,8 @@ const PatrolReports = () => {
           onChange={setSiteFilter}
           options={[{ value: "all", label: "All Sites" }, ...siteList.map((s: any) => ({ value: s.id, label: s.name }))]}
           placeholder="Site"
+          searchable
+          searchPlaceholder="Search sites..."
           className="w-full sm:w-[160px]"
         />
         <DateSelect value={startDate} onChange={setStartDate} placeholder="From date" isFilter className="mb-1 w-full sm:w-[160px]" />
@@ -146,7 +148,6 @@ const PatrolReports = () => {
               <table className="w-full">
                 <thead>
                   <tr className="bg-secondary/50 border-b border-border">
-                    <th className="text-left text-xs font-semibold text-muted-foreground px-5 py-4 uppercase tracking-wider">Photos</th>
                     <th className="text-left text-xs font-semibold text-muted-foreground px-5 py-4 uppercase tracking-wider" aria-sort={ariaSort(sort, "guard")}>
                       <SortButton label="Guard" direction={sort?.key === "guard" ? sort.direction : undefined} onClick={() => setSort(nextSort(sort, "guard"))} />
                     </th>
@@ -170,20 +171,6 @@ const PatrolReports = () => {
                         onClick={() => navigate(`/dashboard/patrol-reports/${r.id}`)}
                         className="hover:bg-secondary/30 transition-colors cursor-pointer text-sm font-medium"
                       >
-                        <td className="px-5 py-4">
-                          <div className="relative w-14 h-14 rounded-lg overflow-hidden border border-border bg-secondary/40 shrink-0">
-                            {r.images?.[0]?.url ? (
-                              <img src={r.images[0].url} alt="Patrol" className="w-full h-full object-cover" loading="lazy" />
-                            ) : (
-                              <Images className="w-5 h-5 text-muted-foreground absolute inset-0 m-auto" />
-                            )}
-                            {r.imageCount > 1 && (
-                              <span className="absolute bottom-0 right-0 bg-black/70 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-tl">
-                                +{r.imageCount - 1}
-                              </span>
-                            )}
-                          </div>
-                        </td>
                         <td className="px-5 py-4">
                           <div className="flex items-center gap-3 min-w-0">
                             <Avatar className="w-9 h-9 border border-border shrink-0">

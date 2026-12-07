@@ -1,8 +1,12 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/config/api";
-import { ArrowLeft, MapPin, Calendar, Clock, Mail, ClipboardList, Maximize2, Trash2, Loader2, Download, Navigation } from "lucide-react";
+import { LIST_QUERY_OPTIONS } from "@/config/queryCache";
+import DateSelect from "@/components/common/DateSelect";
+import { TooltipText } from "@/components/common/TooltipText";
+import { Badge } from "@/components/ui/badge";
+import { ArrowLeft, MapPin, Calendar, Mail, ClipboardList, Maximize2, Trash2, Loader2, Download, Images } from "lucide-react";
 import StateMessage from "@/components/common/StateMessage";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
@@ -16,35 +20,110 @@ import { getCurrentUser } from "@/lib/currentUser";
 import { getInitials, formatSubmitted } from "@/pages/PatrolReports";
 import { downloadStampedPdf, formatGps } from "@/lib/patrolPhoto";
 
+const pad = (n: number) => String(n).padStart(2, "0");
+const toDateStr = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const shiftDay = (dateStr: string, days: number) => {
+  const [y, m, d] = dateStr.split("-").map(Number);
+  return toDateStr(new Date(y, m - 1, d + days));
+};
+const formatDayHeading = (dateStr: string) => {
+  const [y, m, d] = dateStr.split("-").map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" });
+};
+const formatTimeWithSeconds = (iso: string) =>
+  new Date(iso).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+
+type DeleteTarget = { type: "report"; reportId: string } | { type: "image"; reportId: string; id: string };
+
 const PatrolReportDetail = () => {
   const { reportId } = useParams<{ reportId: string }>();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { toast } = useToast();
-  const [activeImage, setActiveImage] = useState<any | null>(null);
+  const [selectedDate, setSelectedDate] = useState("");
+  const [activeImage, setActiveImage] = useState<{ img: any; report: any } | null>(null);
   const [isDownloading, setIsDownloading] = useState(false);
-  const [confirmDelete, setConfirmDelete] = useState<{ type: "report" } | { type: "image"; id: string } | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState<DeleteTarget | null>(null);
 
   // Only admins (delete_patrol) can remove reports/photos; managers have read-only access
   const user = getCurrentUser();
   const canDelete = user?.userType === "admin";
 
-  const { data: report, isLoading, isError, error } = useQuery({
+  // The report that was opened tells us which guard and which day to show
+  const { data: anchor, isLoading: anchorLoading, isError: anchorError, error: anchorErr } = useQuery({
     queryKey: ["patrol-report", reportId],
     enabled: !!reportId,
     queryFn: async () => (await api.patrolReports.getById(reportId as string)).data?.data,
   });
 
+  useEffect(() => {
+    if (anchor && !selectedDate) setSelectedDate(toDateStr(new Date(anchor.submittedAt)));
+  }, [anchor, selectedDate]);
+
+  const guardId = anchor?.guardId;
+  const guard = anchor?.guard;
+
+  // Backend date filters are UTC days: fetch a +-1 day window, then keep the guard's local day
+  const { data: dayReports = [], isLoading: dayLoading, isError: dayError, error: dayErr } = useQuery({
+    ...LIST_QUERY_OPTIONS,
+    queryKey: ["patrol-reports-day", guardId, selectedDate],
+    enabled: !!guardId && !!selectedDate,
+    queryFn: async () => {
+      const response = await api.patrolReports.list({
+        guardId,
+        startDate: shiftDay(selectedDate, -1),
+        endDate: shiftDay(selectedDate, 1),
+        sortBy: "submittedAt",
+        sortOrder: "asc",
+        limit: 100,
+      });
+      const all: any[] = response.data?.data?.reports || [];
+      return all
+        .filter((r) => toDateStr(new Date(r.submittedAt)) === selectedDate)
+        .sort((a, b) => new Date(a.submittedAt).getTime() - new Date(b.submittedAt).getTime());
+    },
+  });
+
+  // Days of the month shown in the date picker on which this guard submitted a patrol report (shown as dots).
+  // Same list API, one request per visited month (cached), +-1 day window because the backend filters by UTC day.
+  const [calendarMonth, setCalendarMonth] = useState<Date>(() => new Date());
+  useEffect(() => {
+    if (selectedDate) setCalendarMonth(new Date(`${selectedDate}T00:00:00`));
+  }, [selectedDate]);
+  const monthKey = `${calendarMonth.getFullYear()}-${String(calendarMonth.getMonth() + 1).padStart(2, "0")}`;
+  const { data: markedDates = [] } = useQuery({
+    queryKey: ["patrol-reports-month", guardId, monthKey],
+    enabled: !!guardId,
+    queryFn: async () => {
+      const lastDay = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() + 1, 0).getDate();
+      const response = await api.patrolReports.list({
+        guardId,
+        startDate: shiftDay(`${monthKey}-01`, -1),
+        endDate: shiftDay(`${monthKey}-${String(lastDay).padStart(2, "0")}`, 1),
+        sortBy: "submittedAt",
+        sortOrder: "asc",
+        limit: 100,
+      });
+      const days = new Set<string>();
+      ((response.data?.data?.reports || []) as any[]).forEach((r) => days.add(toDateStr(new Date(r.submittedAt))));
+      return Array.from(days);
+    },
+  });
+
+  const totalPhotos = dayReports.reduce((n: number, r: any) => n + (r.imageCount || 0), 0);
+  const siteNames = Array.from(new Set(dayReports.map((r: any) => r.site?.name).filter(Boolean))) as string[];
+
   const deleteMutation = useMutation({
-    mutationFn: async (target: { type: "report" } | { type: "image"; id: string }) => {
-      if (target.type === "report") return api.patrolReports.delete(reportId as string);
-      return api.patrolReports.deleteImage(reportId as string, target.id);
+    mutationFn: async (target: DeleteTarget) => {
+      if (target.type === "report") return api.patrolReports.delete(target.reportId);
+      return api.patrolReports.deleteImage(target.reportId, target.id);
     },
     onSuccess: (_res, target) => {
       queryClient.invalidateQueries({ queryKey: ["patrol-reports"] });
-      queryClient.invalidateQueries({ queryKey: ["patrol-report", reportId] });
+      queryClient.invalidateQueries({ queryKey: ["patrol-reports-day"] });
+      queryClient.invalidateQueries({ queryKey: ["patrol-report"] });
       toast({ title: target.type === "report" ? "Report deleted" : "Photo deleted" });
-      if (target.type === "report") navigate("/dashboard/patrol-reports");
+      if (target.type === "report" && target.reportId === reportId) navigate("/dashboard/patrol-reports");
       setConfirmDelete(null);
     },
     onError: (err: any) => {
@@ -58,12 +137,13 @@ const PatrolReportDetail = () => {
   });
 
   const handleDownload = async () => {
-    if (!activeImage || !report) return;
+    if (!activeImage) return;
+    const { img, report } = activeImage;
     setIsDownloading(true);
     try {
       const when = formatSubmitted(report.submittedAt);
-      const mode = await downloadStampedPdf(activeImage.url, {
-        guardName: report.guard?.name || "N/A",
+      const mode = await downloadStampedPdf(img.url, {
+        guardName: report.guard?.name || guard?.name || "N/A",
         siteName: report.site?.name || "N/A",
         dateTime: `${when.date} ${when.time}`,
         gps: formatGps(report.latitude, report.longitude),
@@ -80,9 +160,11 @@ const PatrolReportDetail = () => {
     }
   };
 
-  const gpsText = report ? formatGps(report.latitude, report.longitude) : "N/A";
-  const submitted = report ? formatSubmitted(report.submittedAt) : null;
-  const guardName = report?.guard?.name || "Unknown Guard";
+  const guardName = guard?.name || "Unknown Guard";
+  const isLoading = anchorLoading || (!!guardId && !!selectedDate && dayLoading);
+  const isError = anchorError || dayError;
+  const error = anchorErr || dayErr;
+  const activeWhen = activeImage ? formatSubmitted(activeImage.report.submittedAt) : null;
 
   return (
     <div className="p-4 sm:p-6 space-y-6">
@@ -96,124 +178,159 @@ const PatrolReportDetail = () => {
             <ArrowLeft className="w-5 h-5 text-slate-500 hover:text-slate-700" />
           </button>
           <div className="min-w-0">
-            <h1 className="module-page-title">Patrol Report Details</h1>
-            <p className="text-xs text-muted-foreground mt-0.5">Photos and notes submitted by the guard.</p>
+            <h1 className="module-page-title">Patrol Timeline & Photos</h1>
+            <p className="text-xs text-muted-foreground mt-0.5">Review each patrol report, its location, time and uploaded photos.</p>
           </div>
         </div>
-        {canDelete && report && (
-          <Button variant="outline" size="sm" className="text-destructive gap-1.5" onClick={() => setConfirmDelete({ type: "report" })}>
-            <Trash2 className="w-3.5 h-3.5" /> Delete Report
-          </Button>
-        )}
       </div>
 
-      {isLoading && <StateMessage type="loading" message="Loading patrol report..." />}
+      <div className="flex flex-col sm:flex-row gap-3 items-center justify-between p-4 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs">
+        <div className="flex items-center gap-3 w-full sm:w-auto">
+          <div className="flex items-center gap-1.5 shrink-0">
+            <Calendar className="w-4 h-4 text-slate-400" />
+            <span className="text-sm font-semibold text-foreground">Select Date:</span>
+          </div>
+          <DateSelect
+            value={selectedDate}
+            onChange={(val) => setSelectedDate(val || toDateStr(new Date()))}
+            markedDates={markedDates}
+            onMonthChange={setCalendarMonth}
+            className="h-[38px] text-xs w-[150px] md:w-[180px]"
+          />
+        </div>
+      </div>
+
+      {guard && (
+        <div className="bg-card border border-border rounded-xl p-5 shadow-xs flex items-center gap-4">
+          <Avatar className="w-14 h-14 border border-border shrink-0">
+            <AvatarImage src={guard.profilePhoto || undefined} alt={guardName} className="object-cover" />
+            <AvatarFallback className="bg-primary/5 text-primary text-base font-bold flex items-center justify-center h-full w-full">
+              {getInitials(guardName)}
+            </AvatarFallback>
+          </Avatar>
+          <div className="space-y-1 min-w-0">
+            <h2 className="text-base font-bold text-foreground leading-snug truncate">{guardName}</h2>
+            {guard.email && (
+              <div className="flex items-center gap-2 text-xs text-muted-foreground min-w-0">
+                <Mail className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">{guard.email}</span>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {isLoading && <StateMessage type="loading" message="Loading patrol timeline..." />}
       {isError && (
         <StateMessage
           type="error"
-          title="Failed to load patrol report"
+          title="Failed to load patrol reports"
           message={(error as any)?.response?.data?.message || (error instanceof Error ? error.message : "Error connecting to the API.")}
         />
       )}
 
-      {report && submitted && (
-        <>
-          <div className="bg-card border border-border rounded-xl p-5 shadow-xs grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-            <div className="flex items-center gap-4 min-w-0">
-              <Avatar className="w-14 h-14 border border-border shrink-0">
-                <AvatarImage src={report.guard?.profilePhoto || undefined} alt={guardName} className="object-cover" />
-                <AvatarFallback className="bg-primary/5 text-primary text-base font-bold flex items-center justify-center h-full w-full">
-                  {getInitials(guardName)}
-                </AvatarFallback>
-              </Avatar>
-              <div className="space-y-1 min-w-0">
-                <h2 className="text-base font-bold text-foreground leading-snug truncate">{guardName}</h2>
-                {report.guard?.email && (
-                  <div className="flex items-center gap-2 text-xs text-muted-foreground min-w-0">
-                    <Mail className="w-3.5 h-3.5 shrink-0" />
-                    <span className="truncate">{report.guard.email}</span>
-                  </div>
-                )}
+      {!isLoading && !isError && selectedDate && dayReports.length === 0 && (
+        <StateMessage
+          type="empty"
+          title="No Patrol Reports Found"
+          message="This guard has not submitted any patrol report on the selected date."
+          icon={ClipboardList}
+        />
+      )}
+
+      {!isLoading && !isError && dayReports.length > 0 && (
+        <div className="bg-card border border-border rounded-xl shadow-xs overflow-hidden">
+          <div className="bg-slate-50 dark:bg-slate-900 px-5 py-4 border-b border-border flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center text-primary shrink-0">
+                <Calendar className="w-4 h-4" />
+              </div>
+              <div className="min-w-0">
+                <h3 className="text-sm font-bold text-foreground">{formatDayHeading(selectedDate)}</h3>
+                <div className="flex items-center gap-1 text-[11px] text-muted-foreground mt-0.5 min-w-0">
+                  <MapPin className="w-3.5 h-3.5 shrink-0" />
+                  <TooltipText text={siteNames.join(", ")} className="truncate max-w-[220px] sm:max-w-md" />
+                </div>
               </div>
             </div>
-
-            <div className="space-y-1.5 text-sm min-w-0">
-              <div className="flex items-center gap-2 font-semibold text-foreground">
-                <MapPin className="w-4 h-4 text-primary shrink-0" />
-                <span className="truncate">{report.site?.name || "-"}</span>
-              </div>
-              {report.site?.address && <p className="text-xs text-muted-foreground pl-6">{report.site.address}</p>}
-              <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                <Navigation className="w-4 h-4 shrink-0" />
-                <span>GPS: {gpsText}</span>
-              </div>
-            </div>
-
-            <div className="space-y-1.5 text-sm">
-              <div className="flex items-center gap-2 font-semibold text-foreground">
-                <Calendar className="w-4 h-4 text-primary shrink-0" />
-                <span>{submitted.date}</span>
-              </div>
-              <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                <Clock className="w-4 h-4 shrink-0" />
-                <span>{submitted.time}</span>
-              </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant="success">{dayReports.length} {dayReports.length === 1 ? "Report" : "Reports"}</Badge>
+              <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-600 dark:text-slate-400 bg-secondary/80 px-2 py-1 rounded-md">
+                <Images className="w-3.5 h-3.5" />
+                <span>{totalPhotos} {totalPhotos === 1 ? "photo" : "photos"}</span>
+              </span>
             </div>
           </div>
 
-          <div className="bg-card border border-border rounded-xl p-5 shadow-xs space-y-2">
-            <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
-              <ClipboardList className="w-4 h-4 text-primary" /> Description
-            </h3>
-            {report.description ? (
-              <p className="text-sm text-foreground whitespace-pre-wrap break-words">{report.description}</p>
-            ) : (
-              <p className="text-sm text-muted-foreground italic">The guard did not add a description.</p>
-            )}
-          </div>
+          <div className="p-5">
+            <div className="space-y-6 relative pl-4 border-l border-border/80 ml-2">
+              {dayReports.map((report: any, idx: number) => (
+                <div key={report.id} className="relative">
+                  <div className="absolute -left-[22px] top-1.5 w-3.5 h-3.5 rounded-full border-2 border-card bg-primary border-primary-hover" />
+                  <div className="space-y-2">
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <span className="text-xs font-bold text-foreground">Patrol #{idx + 1}</span>
+                      <span className="text-[10px] font-semibold text-muted-foreground bg-secondary/50 px-2 py-0.5 rounded">
+                        {formatTimeWithSeconds(report.submittedAt)}
+                      </span>
+                      {siteNames.length > 1 && report.site?.name && (
+                        <span className="text-[10px] text-muted-foreground">{report.site.name}</span>
+                      )}
+                    </div>
 
-          <div className="bg-card border border-border rounded-xl p-5 shadow-xs space-y-4">
-            <h3 className="text-sm font-bold text-foreground">Photos ({report.imageCount})</h3>
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
-              {report.images.map((img: any) => (
-                <div key={img.id} className="group relative aspect-[4/3] rounded-lg overflow-hidden border border-border bg-secondary/40">
-                  <img src={img.url} alt="Patrol" className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105" loading="lazy" />
-                  <div
-                    onClick={() => setActiveImage(img)}
-                    className="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity cursor-pointer"
-                  >
-                    <div className="flex items-center gap-1 bg-white/95 text-slate-800 text-xs font-bold px-3 py-1.5 rounded-full shadow-md">
-                      <Maximize2 className="w-3.5 h-3.5" />
-                      <span>Enlarge</span>
+                    <p className="text-[10px] text-muted-foreground flex items-center gap-1">
+                      <MapPin className="w-3 h-3" />
+                      <span>GPS: {formatGps(report.latitude, report.longitude)}</span>
+                    </p>
+
+                    {report.description && (
+                      <p className="text-sm text-foreground whitespace-pre-wrap break-words max-w-2xl">{report.description}</p>
+                    )}
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 max-w-4xl pt-1">
+                      {report.images.map((img: any) => (
+                        <div key={img.id} className="group relative aspect-[4/3] rounded-lg overflow-hidden border border-border bg-secondary/40">
+                          <img src={img.url} alt="Patrol" className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105" loading="lazy" />
+                          <div
+                            onClick={() => setActiveImage({ img, report })}
+                            className="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
+                          >
+                            <div className="flex items-center gap-1 bg-white/95 text-slate-800 text-xs font-bold px-3 py-1.5 rounded-full shadow-md">
+                              <Maximize2 className="w-3.5 h-3.5" />
+                              <span>Enlarge Photo</span>
+                            </div>
+                          </div>
+                          {canDelete && report.imageCount > 1 && (
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setConfirmDelete({ type: "image", reportId: report.id, id: img.id });
+                              }}
+                              className="absolute top-1.5 right-1.5 p-1.5 rounded-full bg-white/95 text-destructive shadow-md opacity-0 group-hover:opacity-100 transition-opacity"
+                              title="Delete photo"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      ))}
                     </div>
                   </div>
-                  {canDelete && report.imageCount > 1 && (
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setConfirmDelete({ type: "image", id: img.id });
-                      }}
-                      className="absolute top-1.5 right-1.5 p-1.5 rounded-full bg-white/95 text-destructive shadow-md opacity-0 group-hover:opacity-100 transition-opacity"
-                      title="Delete photo"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  )}
                 </div>
               ))}
             </div>
           </div>
-        </>
+        </div>
       )}
 
       <Dialog open={!!activeImage} onOpenChange={(open) => { if (!open) setActiveImage(null); }}>
-        {activeImage && report && (
+        {activeImage && activeWhen && (
           <DialogContent className="max-w-3xl bg-card border border-border/80 flex flex-col max-h-[90vh] p-0">
             <DialogHeader className="px-5 py-4 border-b border-border/80 flex flex-row items-center justify-between gap-3">
               <div className="min-w-0">
                 <DialogTitle className="font-bold text-sm text-foreground">Patrol Photo</DialogTitle>
                 <DialogDescription className="text-[11px] text-muted-foreground mt-0.5">
-                  {report.site?.name} • {submitted?.date} at {submitted?.time}
+                  {activeImage.report.site?.name} • {activeWhen.date} at {activeWhen.time}
                 </DialogDescription>
               </div>
               <Button onClick={handleDownload} disabled={isDownloading} variant="outline" size="sm" className="h-8 text-xs gap-1.5 mr-8 shrink-0">
@@ -222,12 +339,12 @@ const PatrolReportDetail = () => {
               </Button>
             </DialogHeader>
             <DialogBody className="flex-1 bg-slate-950 overflow-hidden flex items-center justify-center p-2 min-h-0">
-              <img src={activeImage.url} alt="Patrol enlarged" className="max-h-[70vh] max-w-full object-contain" />
+              <img src={activeImage.img.url} alt="Patrol enlarged" className="max-h-[70vh] max-w-full object-contain" />
             </DialogBody>
             <div className="bg-slate-50 dark:bg-slate-900 px-5 py-3 border-t border-border/80 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground shrink-0">
               <span className="font-medium text-foreground">{guardName}</span>
-              <span className="flex items-center gap-1"><MapPin className="w-3 h-3" />{report.site?.name || "-"}</span>
-              <span>GPS: {gpsText}</span>
+              <span className="flex items-center gap-1"><MapPin className="w-3 h-3" />{activeImage.report.site?.name || "-"}</span>
+              <span>GPS: {formatGps(activeImage.report.latitude, activeImage.report.longitude)}</span>
             </div>
           </DialogContent>
         )}

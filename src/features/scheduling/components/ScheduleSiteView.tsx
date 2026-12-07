@@ -1,3 +1,4 @@
+import { TooltipText } from "@/components/common/TooltipText";
 import { ScheduleEntry } from "@/data/dummyData";
 import { MapPin, Users, Clock } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -24,7 +25,7 @@ const ScheduleSiteView = ({ entries, selectedDate, sites }: Props) => {
               </div>
               <div className="min-w-0">
                 <h3 className="text-sm font-semibold text-foreground truncate">{site.name}</h3>
-                <p className="text-xs text-muted-foreground truncate">{site.address}</p>
+                <TooltipText text={site.address} className="text-xs text-muted-foreground truncate" />
               </div>
             </div>
             <div className="flex items-center gap-4 mb-3 text-xs text-muted-foreground">

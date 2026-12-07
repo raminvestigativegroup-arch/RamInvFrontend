@@ -12,6 +12,10 @@ interface DateSelectProps {
   className?: string;
   disabled?: boolean;
   isFilter?: boolean;
+  // Optional: dates ("YYYY-MM-DD") that get a small dot in the calendar (e.g. days that have records)
+  markedDates?: string[];
+  // Optional: called with the month being viewed (also when the calendar opens) so the parent can load its marks
+  onMonthChange?: (month: Date) => void;
 }
 
 const DateSelect: React.FC<DateSelectProps> = ({
@@ -21,6 +25,8 @@ const DateSelect: React.FC<DateSelectProps> = ({
   className = "",
   disabled = false,
   isFilter = false,
+  markedDates,
+  onMonthChange,
 }) => {
   const selectedDate = (() => {
     if (!value) return undefined;
@@ -39,8 +45,11 @@ const DateSelect: React.FC<DateSelectProps> = ({
     }
   };
 
+  const markedSet = React.useMemo(() => new Set(markedDates || []), [markedDates]);
+  const hasMarks = markedDates !== undefined;
+
   return (
-    <Popover>
+    <Popover onOpenChange={(open) => open && onMonthChange?.(selectedDate || new Date())}>
       <PopoverTrigger asChild>
         <button
           type="button"
@@ -61,6 +70,15 @@ const DateSelect: React.FC<DateSelectProps> = ({
           mode="single"
           selected={selectedDate}
           onSelect={handleSelect}
+          defaultMonth={selectedDate}
+          onMonthChange={onMonthChange}
+          {...(hasMarks && {
+            modifiers: { hasData: (d: Date) => markedSet.has(format(d, "yyyy-MM-dd")) },
+            modifiersClassNames: {
+              hasData:
+                "relative after:content-[''] after:absolute after:bottom-1 after:left-1/2 after:-translate-x-1/2 after:h-1 after:w-1 after:rounded-full after:bg-primary aria-selected:after:bg-primary-foreground",
+            },
+          })}
           initialFocus
         />
       </PopoverContent>

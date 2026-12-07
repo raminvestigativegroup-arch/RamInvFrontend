@@ -243,6 +243,8 @@ const GuardPhotosList = () => {
               ...siteList.map((s: any) => ({ value: s.name, label: s.name })),
             ]}
             placeholder="Assigned Site"
+            searchable
+            searchPlaceholder="Search sites..."
             className="w-full sm:w-[150px]"
           />
 

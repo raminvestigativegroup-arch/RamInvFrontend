@@ -227,6 +227,8 @@ const IncidentManagement = () => {
   const [isExportingList, setIsExportingList] = useState(false);
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  // Incident photo shown enlarged in a modal (instead of opening a new tab)
+  const [activeImageUrl, setActiveImageUrl] = useState<string | null>(null);
 
   useEffect(() => {
     setPage(1);
@@ -829,11 +831,10 @@ const IncidentManagement = () => {
                       {selectedIncident.images && selectedIncident.images.length > 0 ? (
                         <div className="grid grid-cols-3 gap-2">
                           {selectedIncident.images.map((imgUrl, idx) => (
-                            <a
+                            <button
+                              type="button"
                               key={idx}
-                              href={imgUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
+                              onClick={() => setActiveImageUrl(imgUrl)}
                               className="relative aspect-video rounded-lg overflow-hidden border border-border bg-muted hover:opacity-90 transition-opacity group cursor-zoom-in"
                             >
                               <img
@@ -841,7 +842,7 @@ const IncidentManagement = () => {
                                 alt={`Incident attachment ${idx + 1}`}
                                 className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
                               />
-                            </a>
+                            </button>
                           ))}
                         </div>
                       ) : (
@@ -1011,6 +1012,19 @@ const IncidentManagement = () => {
       </Dialog>
 
       {/* Delete Confirmation */}
+      <Dialog open={!!activeImageUrl} onOpenChange={(open) => { if (!open) setActiveImageUrl(null); }}>
+        {activeImageUrl && (
+          <DialogContent className="max-w-3xl bg-card border border-border/80 flex flex-col max-h-[90vh] p-0">
+            <DialogHeader className="px-5 py-4 border-b border-border/80">
+              <DialogTitle className="font-bold text-sm text-foreground">Incident Photo</DialogTitle>
+            </DialogHeader>
+            <DialogBody className="flex-1 bg-slate-950 overflow-hidden flex items-center justify-center p-2 min-h-0">
+              <img src={activeImageUrl} alt="Incident attachment enlarged" className="max-h-[70vh] max-w-full object-contain" />
+            </DialogBody>
+          </DialogContent>
+        )}
+      </Dialog>
+
       <AlertDialog open={!!deletingIncident} onOpenChange={(open) => !open && setDeletingIncident(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
