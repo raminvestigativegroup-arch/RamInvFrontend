@@ -1,22 +1,17 @@
 import { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { api } from "@/config/api";
 import { LIST_QUERY_OPTIONS } from "@/config/queryCache";
 import DateSelect from "@/components/common/DateSelect";
 import { TooltipText } from "@/components/common/TooltipText";
 import { Badge } from "@/components/ui/badge";
-import { ArrowLeft, MapPin, Calendar, Mail, ClipboardList, Maximize2, Trash2, Loader2, Download, Images } from "lucide-react";
+import { ArrowLeft, MapPin, Calendar, Mail, ClipboardList, Maximize2, Loader2, Download, Images } from "lucide-react";
 import StateMessage from "@/components/common/StateMessage";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogBody } from "@/components/ui/dialog";
-import {
-  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
-  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
-import { getCurrentUser } from "@/lib/currentUser";
 import { getInitials, formatSubmitted } from "@/pages/PatrolReports";
 import { downloadStampedPdf, formatGps } from "@/lib/patrolPhoto";
 
@@ -33,21 +28,13 @@ const formatDayHeading = (dateStr: string) => {
 const formatTimeWithSeconds = (iso: string) =>
   new Date(iso).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
 
-type DeleteTarget = { type: "report"; reportId: string } | { type: "image"; reportId: string; id: string };
-
 const PatrolReportDetail = () => {
   const { reportId } = useParams<{ reportId: string }>();
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
   const { toast } = useToast();
   const [selectedDate, setSelectedDate] = useState("");
   const [activeImage, setActiveImage] = useState<{ img: any; report: any } | null>(null);
   const [isDownloading, setIsDownloading] = useState(false);
-  const [confirmDelete, setConfirmDelete] = useState<DeleteTarget | null>(null);
-
-  // Only admins (delete_patrol) can remove reports/photos; managers have read-only access
-  const user = getCurrentUser();
-  const canDelete = user?.userType === "admin";
 
   // The report that was opened tells us which guard and which day to show
   const { data: anchor, isLoading: anchorLoading, isError: anchorError, error: anchorErr } = useQuery({
@@ -112,29 +99,6 @@ const PatrolReportDetail = () => {
 
   const totalPhotos = dayReports.reduce((n: number, r: any) => n + (r.imageCount || 0), 0);
   const siteNames = Array.from(new Set(dayReports.map((r: any) => r.site?.name).filter(Boolean))) as string[];
-
-  const deleteMutation = useMutation({
-    mutationFn: async (target: DeleteTarget) => {
-      if (target.type === "report") return api.patrolReports.delete(target.reportId);
-      return api.patrolReports.deleteImage(target.reportId, target.id);
-    },
-    onSuccess: (_res, target) => {
-      queryClient.invalidateQueries({ queryKey: ["patrol-reports"] });
-      queryClient.invalidateQueries({ queryKey: ["patrol-reports-day"] });
-      queryClient.invalidateQueries({ queryKey: ["patrol-report"] });
-      toast({ title: target.type === "report" ? "Report deleted" : "Photo deleted" });
-      if (target.type === "report" && target.reportId === reportId) navigate("/dashboard/patrol-reports");
-      setConfirmDelete(null);
-    },
-    onError: (err: any) => {
-      toast({
-        title: "Delete failed",
-        description: err?.response?.data?.message || err?.message || "Could not delete.",
-        variant: "destructive",
-      });
-      setConfirmDelete(null);
-    },
-  });
 
   const handleDownload = async () => {
     if (!activeImage) return;
@@ -300,18 +264,6 @@ const PatrolReportDetail = () => {
                               <span>Enlarge Photo</span>
                             </div>
                           </div>
-                          {canDelete && report.imageCount > 1 && (
-                            <button
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setConfirmDelete({ type: "image", reportId: report.id, id: img.id });
-                              }}
-                              className="absolute top-1.5 right-1.5 p-1.5 rounded-full bg-white/95 text-destructive shadow-md opacity-0 group-hover:opacity-100 transition-opacity"
-                              title="Delete photo"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          )}
                         </div>
                       ))}
                     </div>
@@ -349,33 +301,6 @@ const PatrolReportDetail = () => {
           </DialogContent>
         )}
       </Dialog>
-
-      <AlertDialog open={!!confirmDelete} onOpenChange={(open) => { if (!open) setConfirmDelete(null); }}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{confirmDelete?.type === "report" ? "Delete this patrol report?" : "Delete this photo?"}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {confirmDelete?.type === "report"
-                ? "The report and all of its photos will be permanently removed. This cannot be undone."
-                : "The photo will be permanently removed. This cannot be undone."}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-              disabled={deleteMutation.isPending}
-              onClick={(e) => {
-                e.preventDefault();
-                if (confirmDelete) deleteMutation.mutate(confirmDelete);
-              }}
-            >
-              {deleteMutation.isPending && <Loader2 className="w-3.5 h-3.5 animate-spin mr-1.5" />}
-              Delete
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </div>
   );
 };

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { api, API_BASE_URL } from "@/config/api";
-import { ArrowLeft, Calendar, MapPin, Clock, Camera, Maximize2, Mail, ShieldAlert, Loader2, CheckCircle2, AlertCircle, Download, Share2, Copy } from "lucide-react";
+import { ArrowLeft, Calendar, MapPin, Clock, Camera, Maximize2, Mail, ShieldAlert, Loader2, CheckCircle2, AlertCircle, Download, Share2, Copy, MessageSquare } from "lucide-react";
 import StateMessage from "@/components/common/StateMessage";
 import DateSelect from "@/components/common/DateSelect";
 import { Badge } from "@/components/ui/badge";
@@ -594,6 +594,21 @@ const GuardPhotosDetail = () => {
                                     <span>GPS: {event.latitude.toFixed(6)}, {event.longitude.toFixed(6)}</span>
                                   </p>
                                 )}
+
+                                {/* Text the guard entered when clocking out (or the auto-detected early/overtime note) */}
+                                {!isClockIn && (event.clockOutReason || event.reason) && (() => {
+                                  const note = String(event.clockOutReason || event.reason);
+                                  const isAuto = /^(Early leave|Overtime):/i.test(note);
+                                  return (
+                                    <div className="mt-1.5 max-w-sm rounded-lg border border-border bg-secondary/40 px-3 py-2">
+                                      <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground flex items-center gap-1">
+                                        <MessageSquare className="w-3 h-3" />
+                                        {isAuto ? "Auto-detected note" : "Guard's note"}
+                                      </p>
+                                      <p className="mt-0.5 text-xs text-foreground break-words whitespace-pre-wrap">{note}</p>
+                                    </div>
+                                  );
+                                })()}
 
                                 {/* Render Verification Photo inline inside the timeline */}
                                 {isClockIn && photoUrl && (
