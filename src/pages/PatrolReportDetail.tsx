@@ -6,7 +6,7 @@ import { LIST_QUERY_OPTIONS } from "@/config/queryCache";
 import DateSelect from "@/components/common/DateSelect";
 import { TooltipText } from "@/components/common/TooltipText";
 import { Badge } from "@/components/ui/badge";
-import { ArrowLeft, MapPin, Calendar, Mail, ClipboardList, Maximize2, Loader2, Download, Images } from "lucide-react";
+import { ArrowLeft, MapPin, Calendar, Mail, ClipboardList, Maximize2, MessageSquare, Loader2, Download, Images } from "lucide-react";
 import StateMessage from "@/components/common/StateMessage";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
@@ -248,7 +248,13 @@ const PatrolReportDetail = () => {
                     </p>
 
                     {report.description && (
-                      <p className="text-sm text-foreground whitespace-pre-wrap break-words max-w-2xl">{report.description}</p>
+                      <div className="mt-1.5 max-w-sm rounded-lg border border-border bg-secondary/40 px-3 py-2">
+                        <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground flex items-center gap-1">
+                          <MessageSquare className="w-3 h-3" />
+                          Guard's note
+                        </p>
+                        <p className="mt-0.5 text-xs text-foreground break-words whitespace-pre-wrap">{report.description}</p>
+                      </div>
                     )}
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 max-w-4xl pt-1">
