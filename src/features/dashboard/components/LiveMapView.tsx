@@ -281,6 +281,8 @@ const LiveMapView = ({ onSelectGuard, selectedGuardId, guards: dynamicGuards, si
               onChange={setSiteFilter}
               options={siteOptions}
               placeholder="All Sites"
+              searchable
+              searchPlaceholder="Search sites..."
               className="h-[32px] mb-0"
             />
           </div>

@@ -1,6 +1,6 @@
 import { useState, useMemo, useEffect } from "react";
 import { Bell, AlertTriangle, Calendar, Settings, CheckCircle, Inbox, EyeOff } from "lucide-react";
-import { useQuery, useMutation } from "@tanstack/react-query";
+import { useQuery, useMutation, keepPreviousData } from "@tanstack/react-query";
 import { api } from "@/config/api";
 import StateMessage from "@/components/common/StateMessage";
 import { Button } from "@/components/ui/button";
@@ -43,7 +43,7 @@ const Notifications = () => {
   }, [debouncedSearch, activeTab]);
 
   // 1. Query for live notifications
-  const { data: response = { notifications: [], pagination: { totalItems: 0, totalPages: 1, currentPage: 1, pageSize: limit }, unreadCount: 0, highPriorityUnreadCount: 0 }, isLoading, error, refetch } = useQuery({
+  const { data: response = { notifications: [], pagination: { totalItems: 0, totalPages: 1, currentPage: 1, pageSize: limit }, unreadCount: 0, highPriorityUnreadCount: 0, totalCount: 0, highPriorityCount: 0 }, isLoading, error, refetch } = useQuery({
     queryKey: ["notifications-list", debouncedSearch, activeTab, page],
     queryFn: () => api.notifications.list({
       page,
@@ -52,6 +52,8 @@ const Notifications = () => {
       tab: activeTab
     }).then(res => res.data),
     enabled: hasViewPermission,
+    // Keep the previous result (and its tab counts) on screen while another tab/page loads, so counts don't flicker
+    placeholderData: keepPreviousData,
   });
 
   // 2. Mutation to mark all notifications as read
@@ -101,6 +103,9 @@ const Notifications = () => {
   const notificationList = response?.notifications || [];
   const unreadCount = response?.unreadCount || 0;
   const highPriorityUnreadCount = response?.highPriorityUnreadCount || 0;
+  // Tab counts come from the server and cover all notifications, so they stay the same whichever tab is active
+  const totalCount = response?.totalCount ?? 0;
+  const highPriorityCount = response?.highPriorityCount ?? 0;
 
   const filteredNotifications = notificationList;
 
@@ -204,9 +209,9 @@ const Notifications = () => {
             <div className="flex flex-wrap bg-secondary rounded-lg p-1 max-w-full">
               {(
                 [
-                  { id: "all", label: "All", count: notificationList.length, icon: <Inbox className="w-4 h-4" /> },
+                  { id: "all", label: "All", count: totalCount, icon: <Inbox className="w-4 h-4" /> },
                   { id: "unread", label: "Unread", count: unreadCount, icon: <EyeOff className="w-4 h-4" /> },
-                  { id: "high", label: "Critical", count: notificationList.filter((n: any) => n.priority === "high").length, icon: <AlertTriangle className="w-4 h-4" /> },
+                  { id: "high", label: "Critical", count: highPriorityCount, icon: <AlertTriangle className="w-4 h-4" /> },
                 ] as const
               ).map((tab) => (
                 <Button

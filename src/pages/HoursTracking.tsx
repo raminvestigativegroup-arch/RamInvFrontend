@@ -70,7 +70,7 @@ const HoursTracking = () => {
   // Filter & Sort States
   const [searchQuery, setSearchQuery] = useState("");
   const [debouncedSearchQuery, setDebouncedSearchQuery] = useState("");
-  const [clientFilter, setClientFilter] = useState("all");
+  const [siteFilter, setSiteFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
   const [sortBy, setSortBy] = useState<"name" | "scheduled" | "attendance" | "progress">("name");
   // Column-header sort; when set it overrides the "Sort:" dropdown above
@@ -97,7 +97,7 @@ const HoursTracking = () => {
 
   useEffect(() => {
     setPage(1);
-  }, [debouncedSearchQuery, clientFilter, statusFilter, sortBy, headerSort, period]);
+  }, [debouncedSearchQuery, siteFilter, statusFilter, sortBy, headerSort, period]);
 
   // Selected site for modal detail view
   const [selectedSite, setSelectedSite] = useState<any>(null);
@@ -135,12 +135,12 @@ const HoursTracking = () => {
 
   const { data: response, isLoading, error } = useQuery({
     ...LIST_QUERY_OPTIONS,
-    queryKey: ["hours-tracking", period, startDate, endDate, debouncedSearchQuery, clientFilter, statusFilter, activeSortBy, activeSortOrder, page],
+    queryKey: ["hours-tracking", period, startDate, endDate, debouncedSearchQuery, siteFilter, statusFilter, activeSortBy, activeSortOrder, page],
     queryFn: () => api.hoursTracking.list({
       startDate,
       endDate,
       search: debouncedSearchQuery,
-      client: clientFilter,
+      siteId: siteFilter === "all" ? undefined : siteFilter,
       status: statusFilter,
       sortBy: activeSortBy,
       sortOrder: activeSortOrder,
@@ -163,8 +163,8 @@ const HoursTracking = () => {
 
   const sitesList = response?.sites || [];
 
-  // Get unique clients for filter dropdown from server response
-  const uniqueClients = response?.clients || [];
+  // Sites for the Site filter (all sites in scope, from the server response)
+  const siteFilterOptions: { id: string; name: string }[] = response?.siteOptions || [];
 
   // Server-side filtered & sorted sites list
   const processedSites = sitesList;
@@ -218,12 +218,12 @@ const HoursTracking = () => {
     if (isExporting || totalItems === 0) return;
     setIsExporting(true);
     try {
-      // Same period/search/client/status/sort as the table, but without paging so every matching site is exported
+      // Same period/search/site/status/sort as the table, but without paging so every matching site is exported
       const res = await api.hoursTracking.list({
         startDate,
         endDate,
         search: debouncedSearchQuery,
-        client: clientFilter,
+        siteId: siteFilter === "all" ? undefined : siteFilter,
         status: statusFilter,
         sortBy: activeSortBy,
         sortOrder: activeSortOrder,
@@ -292,9 +292,9 @@ const HoursTracking = () => {
     { value: "custom", label: "Custom Range" }
   ];
 
-  const clientOptions = [
-    { value: "all", label: "All Clients" },
-    ...uniqueClients.map(client => ({ value: client, label: client }))
+  const siteOptions = [
+    { value: "all", label: "All Sites" },
+    ...siteFilterOptions.map((site) => ({ value: site.id, label: site.name }))
   ];
 
   const statusOptions = [
@@ -393,14 +393,16 @@ const HoursTracking = () => {
         <TableToolbar
           search={searchQuery}
           onSearchChange={setSearchQuery}
-          searchPlaceholder="Search by site, client, or supervisor..."
+          searchPlaceholder="Search by site, address, or supervisor..."
         >
           <SelectDropdown
-            value={clientFilter}
-            onChange={setClientFilter}
-            options={clientOptions}
-            placeholder="Client filter"
-            className="w-full sm:w-[150px]"
+            value={siteFilter}
+            onChange={setSiteFilter}
+            options={siteOptions}
+            placeholder="Site"
+            searchable
+            searchPlaceholder="Search sites..."
+            className="w-full sm:w-[160px]"
           />
           <SelectDropdown
             value={statusFilter}

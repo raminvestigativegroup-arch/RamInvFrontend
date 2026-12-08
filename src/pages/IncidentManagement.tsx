@@ -648,6 +648,8 @@ const IncidentManagement = () => {
           onChange={setSiteFilter}
           options={[{ value: "all", label: "All Sites" }, ...siteList.map((s) => ({ value: s.name, label: s.name }))]}
           placeholder="Site"
+          searchable
+          searchPlaceholder="Search sites..."
           className="w-full sm:w-[140px]"
         />
         <SelectDropdown

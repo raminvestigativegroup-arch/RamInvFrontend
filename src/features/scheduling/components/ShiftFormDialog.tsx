@@ -320,6 +320,8 @@ const ShiftFormDialog = ({ open, onOpenChange, onSave, editEntry, existingEntrie
                   }}
                   options={sites.map((s: any) => ({ value: s.id, label: s.name }))}
                   placeholder="Select a site"
+                  searchable
+                  searchPlaceholder="Search sites..."
                   className={errors.siteId ? "border-destructive focus:ring-destructive/20" : "border-border focus:ring-primary"}
                 />
               </FormField>

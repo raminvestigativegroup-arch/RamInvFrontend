@@ -92,7 +92,18 @@ export default function Services() {
                 </span>
                 <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 600, fontSize: '20px', color: '#0A2342', margin: '20px 0 8px' }}>{srv.title}</h3>
                 <p style={{ fontSize: '14.5px', lineHeight: 1.6, color: '#3F4A5A', margin: '0 0 18px' }}>{srv.desc}</p>
-                <a href="#contact" style={{ display: 'inline-flex', alignItems: 'center', gap: '7px', fontSize: '13.5px', fontWeight: 600, color: '#0A2342' }}>
+                <a
+                  href="#contact"
+                  onClick={(e) => {
+                    // Smooth-scroll to the contact form (same behaviour as the header's Client Portal / Request links)
+                    const target = document.getElementById('contact');
+                    if (target) {
+                      e.preventDefault();
+                      target.scrollIntoView({ behavior: 'smooth' });
+                      window.history.pushState(null, '', '#contact');
+                    }
+                  }}
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: '7px', fontSize: '13.5px', fontWeight: 600, color: '#0A2342' }}>
                   Learn more <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M5 12h13M13 6l6 6-6 6" /></svg>
                 </a>
               </div>

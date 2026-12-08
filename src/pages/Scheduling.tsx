@@ -406,6 +406,8 @@ const Scheduling = () => {
                 })),
               ]}
               placeholder="All Sites"
+              searchable
+              searchPlaceholder="Search sites..."
             />
           </div>
         </div>
