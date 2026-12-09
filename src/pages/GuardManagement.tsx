@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/alert-dialog";
 
 import { useToast } from "@/hooks/use-toast";
+import { readImageAsCompressedDataUrl } from "@/lib/imageUpload";
 import EntityCard from "@/components/common/EntityCard";
 import EntityDialog from "@/components/common/EntityDialog";
 import TablePagination from "@/components/common/TablePagination";
@@ -483,14 +484,17 @@ const GuardManagement = () => {
   const showEmpty = !isLoading && (filtered.length === 0 || isNotFound);
   const showError = isError && !isNotFound;
 
-  const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setForm(f => ({ ...f, image: reader.result as string }));
-      };
-      reader.readAsDataURL(file);
+  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const input = e.target;
+    const file = input.files?.[0];
+    if (!file) return;
+    try {
+      const image = await readImageAsCompressedDataUrl(file);
+      setForm((f) => ({ ...f, image }));
+    } catch (err: any) {
+      toast({ title: "Invalid image", description: err?.message || "Could not use this image.", variant: "destructive" });
+    } finally {
+      input.value = "";
     }
   };
 

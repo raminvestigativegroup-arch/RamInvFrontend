@@ -429,10 +429,11 @@ const GuardPhotosDetail = () => {
   };
 
   const formatHoursMinutes = (decimalHours: number): string => {
-    if (!decimalHours || decimalHours < 0) return '0h 0m';
-    const totalSeconds = Math.round(decimalHours * 3600);
-    const h = Math.floor(totalSeconds / 3600);
-    const m = Math.floor((totalSeconds % 3600) / 60);
+    if (!decimalHours || decimalHours < 0) return "0h 0m";
+    // Nearest whole minute (truncating showed e.g. 1h 19m for a real 1h 20m)
+    const totalMinutes = Math.round(decimalHours * 60);
+    const h = Math.floor(totalMinutes / 60);
+    const m = totalMinutes % 60;
     if (h === 0) return `${m}m`;
     if (m === 0) return `${h}h`;
     return `${h}h ${m}m`;

@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect } from "react";
-import { Bell, AlertTriangle, Calendar, Settings, CheckCircle, Inbox, EyeOff } from "lucide-react";
+import { Bell, AlertTriangle, Calendar, Settings, CheckCircle, Inbox, EyeOff, Trash2 } from "lucide-react";
 import { useQuery, useMutation, keepPreviousData } from "@tanstack/react-query";
 import { api } from "@/config/api";
 import StateMessage from "@/components/common/StateMessage";
@@ -7,6 +7,17 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import TableToolbar from "@/components/common/TableToolbar";
 import TablePagination from "@/components/common/TablePagination";
+import { useToast } from "@/hooks/use-toast";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 const iconMap = {
   incident: AlertTriangle,
@@ -15,6 +26,13 @@ const iconMap = {
   system: Settings,
 };
 
+const ALERT_RULES = [
+  { key: "incident_priority", label: "High Priority Incidents", desc: "Instant critical security updates" },
+  { key: "document_expiry", label: "License Expirations", desc: "Alerts when files expire soon" },
+  { key: "assignment_rejected", label: "Shift Discrepancies", desc: "Actual hours differ from schedule" },
+  { key: "password_change", label: "System Updates", desc: "Security and system adjustments" },
+];
+
 const Notifications = () => {
   const userStr = localStorage.getItem("user");
   const user = userStr ? JSON.parse(userStr) : null;
@@ -22,6 +40,7 @@ const Notifications = () => {
   const isAdmin = user?.role === "admin";
 
   const hasViewPermission = isAdmin || permissions.includes("view_notification") || permissions.includes("notification");
+  const hasDeletePermission = isAdmin || permissions.includes("delete_notification") || permissions.includes("notification");
   const hasEditPermission = isAdmin || permissions.includes("edit_notification") || permissions.includes("notification");
 
   // State for search and active inbox filter tabs
@@ -64,6 +83,26 @@ const Notifications = () => {
     },
   });
 
+  // Delete every notification in this section
+  const { toast } = useToast();
+  const [confirmDeleteAll, setConfirmDeleteAll] = useState(false);
+  const deleteAllMutation = useMutation({
+    mutationFn: () => api.notifications.deleteAll(),
+    onSuccess: async () => {
+      setConfirmDeleteAll(false);
+      setPage(1);
+      await refetch();
+      toast({ title: "Notifications deleted", description: "All notifications have been removed." });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Delete failed",
+        description: error.response?.data?.message || "Could not delete notifications.",
+        variant: "destructive",
+      });
+    },
+  });
+
   // 3. Mutation to mark a single notification as read
   const markReadMutation = useMutation({
     mutationFn: (id: string) => api.notifications.markAsRead(id),
@@ -84,8 +123,12 @@ const Notifications = () => {
   // 5. Mutation to toggle configuration
   const toggleConfigMutation = useMutation({
     mutationFn: (data: { alertType: string; enabled: boolean }) => api.alerts.upsert(data),
-    onSuccess: () => {
-      refetchConfigs();
+    onSuccess: async () => {
+      await refetchConfigs();
+      await refetch(); // the inbox and its counts depend on which rules are enabled
+    },
+    onError: () => {
+      toast({ title: "Could not update rule", description: "Please try again.", variant: "destructive" });
     },
   });
 
@@ -149,17 +192,58 @@ const Notifications = () => {
             {isLoading ? "Checking notifications..." : `Manage alert configurations and review recent events`}
           </p>
         </div>
-        {hasEditPermission && (
-          <Button
-            onClick={() => markAllReadMutation.mutate()}
-            disabled={isLoading || unreadCount === 0 || markAllReadMutation.isPending}
-            loading={markAllReadMutation.isPending}
-            variant="secondary"
-          >
-            Mark All Read
-          </Button>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {hasEditPermission && (
+            <Button
+              onClick={() => markAllReadMutation.mutate()}
+              disabled={isLoading || unreadCount === 0 || markAllReadMutation.isPending}
+              loading={markAllReadMutation.isPending}
+              variant="secondary"
+            >
+              Mark All Read
+            </Button>
+          )}
+          {hasDeletePermission && (
+            <Button
+              onClick={() => setConfirmDeleteAll(true)}
+              disabled={isLoading || totalCount === 0 || deleteAllMutation.isPending}
+              variant="destructive"
+              className="gap-1.5 bg-red-600 text-white hover:bg-red-700 active:bg-red-800 shadow-sm hover:shadow-md"
+            >
+              <Trash2 className="w-4 h-4" />
+              Delete All
+            </Button>
+          )}
+        </div>
       </div>
+
+      <AlertDialog open={confirmDeleteAll} onOpenChange={(open) => !deleteAllMutation.isPending && setConfirmDeleteAll(open)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete all notifications?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This permanently removes all {totalCount} notifications from this list. It cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel asChild>
+              <Button variant="outline" disabled={deleteAllMutation.isPending}>Cancel</Button>
+            </AlertDialogCancel>
+            <AlertDialogAction asChild>
+              <Button
+                variant="destructive"
+                onClick={(e) => {
+                  e.preventDefault();
+                  if (!deleteAllMutation.isPending) deleteAllMutation.mutate();
+                }}
+                loading={deleteAllMutation.isPending}
+              >
+                Delete All
+              </Button>
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {/* Overview Cards Row */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -189,7 +273,7 @@ const Notifications = () => {
           <div>
             <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Monitored Services</p>
             <h3 className="text-2xl font-bold text-success mt-1">
-              {configs.filter((c: any) => c.enabled).length} / {configs.length || 4}
+              {ALERT_RULES.filter((r) => isEnabled(r.key)).length} / {ALERT_RULES.length}
             </h3>
           </div>
           <div className="w-10 h-10 rounded-lg bg-success/10 flex items-center justify-center text-success">
@@ -352,12 +436,7 @@ const Notifications = () => {
             </p>
 
             <div className="space-y-3">
-              {[
-                { key: "incident_priority", label: "High Priority Incidents", desc: "Instant critical security updates" },
-                { key: "document_expiry", label: "License Expirations", desc: "Alerts when files expire soon" },
-                { key: "assignment_rejected", label: "Shift Discrepancies", desc: "Actual hours differ from schedule" },
-                { key: "password_change", label: "System Updates", desc: "Security and system adjustments" },
-              ].map(item => {
+              {ALERT_RULES.map(item => {
                 const enabled = isEnabled(item.key);
                 return (
                   <div key={item.key} className="flex items-start justify-between gap-4 p-3.5 bg-secondary/30 rounded-xl border border-border/50 hover:bg-secondary/50 transition-colors">
@@ -391,7 +470,7 @@ const Notifications = () => {
               <div>
                 <h4 className="text-xs font-bold text-foreground uppercase tracking-wider">System Log Integration</h4>
                 <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
-                  Alert logs are generated autoritatively by backend monitoring services. High priority security breaches trigger real-time SMS relays to supervisors.
+                  Alert logs are generated autoritatively by backend monitoring services. High priority security breaches trigger real-time SMS relays to managers.
                 </p>
               </div>
             </div>

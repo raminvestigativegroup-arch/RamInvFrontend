@@ -242,6 +242,7 @@ export const api = {
     getById: (id: string) => httpClient.get(`/notifications/${id}`),
     markAsRead: (id: string) => httpClient.put(`/notifications/${id}/read`),
     markAllAsRead: () => httpClient.put("/notifications/read-all"),
+    deleteAll: () => httpClient.delete("/notifications"),
   },
 
   // Alert Configuration

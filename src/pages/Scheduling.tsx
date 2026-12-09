@@ -631,7 +631,7 @@ const Scheduling = () => {
             <AlertDialogAction asChild>
               <Button
                 variant="destructive"
-                onClick={() => deletingId && deleteMutation.mutate(deletingId)}
+                onClick={() => deletingId && !deleteMutation.isPending && deleteMutation.mutate(deletingId)}
                 loading={deleteMutation.isPending}
               >
                 Delete Shift

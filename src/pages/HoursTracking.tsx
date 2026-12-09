@@ -22,7 +22,6 @@ import {
   LogIn,
   LogOut,
   Coffee,
-  Briefcase,
   ShieldOff,
   ChevronDown,
   ChevronRight
@@ -183,9 +182,10 @@ const HoursTracking = () => {
   // Convert decimal hours (float) to "Xh Ym" display string
   const formatHoursMinutes = (decimalHours: number): string => {
     if (!decimalHours || decimalHours < 0) return "0h 0m";
-    const totalSeconds = Math.round(decimalHours * 3600);
-    const h = Math.floor(totalSeconds / 3600);
-    const m = Math.floor((totalSeconds % 3600) / 60);
+    // Nearest whole minute (truncating showed e.g. 1h 19m for a real 1h 20m)
+    const totalMinutes = Math.round(decimalHours * 60);
+    const h = Math.floor(totalMinutes / 60);
+    const m = totalMinutes % 60;
     if (h === 0) return `${m}m`;
     if (m === 0) return `${h}h`;
     return `${h}h ${m}m`;
@@ -233,8 +233,7 @@ const HoursTracking = () => {
 
       const headers = [
         "SITE",
-        "CLIENT",
-        "SUPERVISOR",
+        "MANAGER",
         "SCHEDULED HOURS",
         "COMPLETED HOURS",
         "REMAINING HOURS",
@@ -248,7 +247,6 @@ const HoursTracking = () => {
 
       const rows = exportSites.map((s: any) => [
         s.name,
-        s.client,
         s.manager,
         formatHoursMinutes(s.totalScheduledHours),
         formatHoursMinutes(s.completedHours),
@@ -393,7 +391,7 @@ const HoursTracking = () => {
         <TableToolbar
           search={searchQuery}
           onSearchChange={setSearchQuery}
-          searchPlaceholder="Search by site, address, or supervisor..."
+          searchPlaceholder="Search by site, address, or manager..."
         >
           <SelectDropdown
             value={siteFilter}
@@ -443,10 +441,10 @@ const HoursTracking = () => {
                       <tr className="bg-secondary/50 border-b border-border">
                         <th className="w-12 px-4 py-4"></th>
                         <th aria-sort={ariaSort(headerSort, "name")} className="text-left text-xs font-semibold text-muted-foreground px-5 py-4 uppercase tracking-wider">
-                          <SortButton label="Site & Client" direction={headerSort?.key === "name" ? headerSort.direction : undefined} onClick={() => setHeaderSort(nextSort(headerSort, "name"))} />
+                          <SortButton label="Site" direction={headerSort?.key === "name" ? headerSort.direction : undefined} onClick={() => setHeaderSort(nextSort(headerSort, "name"))} />
                         </th>
                         <th aria-sort={ariaSort(headerSort, "manager")} className="text-left text-xs font-semibold text-muted-foreground px-5 py-4 uppercase tracking-wider">
-                          <SortButton label="Supervisor" direction={headerSort?.key === "manager" ? headerSort.direction : undefined} onClick={() => setHeaderSort(nextSort(headerSort, "manager"))} />
+                          <SortButton label="Manager" direction={headerSort?.key === "manager" ? headerSort.direction : undefined} onClick={() => setHeaderSort(nextSort(headerSort, "manager"))} />
                         </th>
                         <th aria-sort={ariaSort(headerSort, "guards")} className="text-right text-xs font-semibold text-muted-foreground px-5 py-4 uppercase tracking-wider">
                           <SortButton label="Guards" direction={headerSort?.key === "guards" ? headerSort.direction : undefined} onClick={() => setHeaderSort(nextSort(headerSort, "guards"))} />
@@ -480,18 +478,20 @@ const HoursTracking = () => {
                                 <ChevronRight className={`w-4 h-4 text-muted-foreground transition-transform duration-200 ease-in-out ${isExpanded ? 'rotate-90 text-primary' : ''
                                   }`} />
                               </td>
-                              {/* Site Name and Client */}
+                              {/* Site name and address */}
                               <td className="px-5 py-4">
                                 <div className="space-y-0.5">
                                   <span className="font-semibold text-foreground text-sm block">{site.name}</span>
-                                  <span className="text-xs text-muted-foreground flex items-center gap-1">
-                                    <Briefcase className="w-3.5 h-3.5 text-muted-foreground" />
-                                    {site.client}
-                                  </span>
+                                  {site.address && (
+                                    <span className="text-xs text-muted-foreground flex items-center gap-1">
+                                      <MapPin className="w-3.5 h-3.5 text-muted-foreground" />
+                                      {site.address}
+                                    </span>
+                                  )}
                                 </div>
                               </td>
 
-                              {/* Supervisor name */}
+                              {/* Manager name */}
                               <td className="px-5 py-4 text-foreground">
                                 {site.managers && site.managers.length > 0 ? (
                                   <div className="flex items-center gap-2">
@@ -796,9 +796,9 @@ const HoursTracking = () => {
                       })()}
                     </div>
 
-                    {/* Supervisor & Operational Overview */}
+                    {/* Manager & Operational Overview */}
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      {/* Supervisor Details card */}
+                      {/* Manager Details card */}
                       <div className="p-5 bg-card rounded-xl border border-border shadow-xs">
                         <h4 className="text-xs font-semibold text-foreground uppercase tracking-wider flex items-center gap-1.5 mb-4">
                           <Users className="w-3.5 h-3.5 text-primary" />
@@ -903,7 +903,7 @@ const HoursTracking = () => {
                             </div>
                             <div className="space-y-0.5">
                               <span className="text-[10px] text-muted-foreground font-semibold block uppercase tracking-wider">Guards Assigned</span>
-                              <span className="text-base font-extrabold text-foreground">{activeSelectedSite.totalGuardsAssigned} guards</span>
+                              <span className="text-base font-extrabold text-foreground">{activeSelectedSite.totalGuardsAssigned} {activeSelectedSite.totalGuardsAssigned === 1 ? "guard" : "guards"}</span>
                             </div>
                           </div>
                         </div>
