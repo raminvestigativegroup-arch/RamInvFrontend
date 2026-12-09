@@ -32,7 +32,7 @@ const PatrolReportDetail = () => {
   const { reportId } = useParams<{ reportId: string }>();
   const navigate = useNavigate();
   const { toast } = useToast();
-  const [selectedDate, setSelectedDate] = useState("");
+  const [selectedDate, setSelectedDate] = useState(toDateStr(new Date()));
   const [activeImage, setActiveImage] = useState<{ img: any; report: any } | null>(null);
   const [isDownloading, setIsDownloading] = useState(false);
 
@@ -42,10 +42,6 @@ const PatrolReportDetail = () => {
     enabled: !!reportId,
     queryFn: async () => (await api.patrolReports.getById(reportId as string)).data?.data,
   });
-
-  useEffect(() => {
-    if (anchor && !selectedDate) setSelectedDate(toDateStr(new Date(anchor.submittedAt)));
-  }, [anchor, selectedDate]);
 
   const guardId = anchor?.guardId;
   const guard = anchor?.guard;

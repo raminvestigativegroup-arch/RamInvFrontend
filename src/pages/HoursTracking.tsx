@@ -856,9 +856,7 @@ const HoursTracking = () => {
                                     )}
 
                                     <div className="flex items-center gap-3">
-                                      <div className="w-10 h-10 rounded-full border border-primary/20 bg-primary/10 flex items-center justify-center text-primary font-bold shrink-0">
-                                        {mgr.name?.charAt(0).toUpperCase() || "U"}
-                                      </div>
+                                      <UserAvatar src={mgr.profilePhoto} name={mgr.name || "Manager"} size="md" />
                                       <div className="truncate">
                                         <h5 className="text-sm font-bold text-foreground truncate">
                                           {mgr.name}
