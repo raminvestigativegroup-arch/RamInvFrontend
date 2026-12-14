@@ -1,11 +1,15 @@
 import { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/config/api";
 import { LIST_QUERY_OPTIONS } from "@/config/queryCache";
 import DateSelect from "@/components/common/DateSelect";
 import { TooltipText } from "@/components/common/TooltipText";
 import { Badge } from "@/components/ui/badge";
+import { MoreVertical, Trash2 } from "lucide-react";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import ConfirmDeleteDialog from "@/components/common/ConfirmDeleteDialog";
+import { canDeletePatrol } from "@/lib/currentUser";
 import { ArrowLeft, MapPin, Calendar, Mail, ClipboardList, Maximize2, MessageSquare, Loader2, Download, Images } from "lucide-react";
 import StateMessage from "@/components/common/StateMessage";
 import { Button } from "@/components/ui/button";
@@ -28,10 +32,15 @@ const formatDayHeading = (dateStr: string) => {
 const formatTimeWithSeconds = (iso: string) =>
   new Date(iso).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
 
+type DeleteTarget = { type: "report"; reportId: string } | { type: "image"; reportId: string; imageId: string };
+
 const PatrolReportDetail = () => {
   const { reportId } = useParams<{ reportId: string }>();
   const navigate = useNavigate();
   const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const canDelete = canDeletePatrol();
+  const [confirmDelete, setConfirmDelete] = useState<DeleteTarget | null>(null);
   const [selectedDate, setSelectedDate] = useState(toDateStr(new Date()));
   const [activeImage, setActiveImage] = useState<{ img: any; report: any } | null>(null);
   const [isDownloading, setIsDownloading] = useState(false);
@@ -95,6 +104,28 @@ const PatrolReportDetail = () => {
 
   const totalPhotos = dayReports.reduce((n: number, r: any) => n + (r.imageCount || 0), 0);
   const siteNames = Array.from(new Set(dayReports.map((r: any) => r.site?.name).filter(Boolean))) as string[];
+
+  const deleteMutation = useMutation({
+    mutationFn: async (target: DeleteTarget) =>
+      target.type === "report"
+        ? api.patrolReports.delete(target.reportId)
+        : api.patrolReports.deleteImage(target.reportId, target.imageId),
+    onSuccess: (_res, target) => {
+      queryClient.invalidateQueries({ queryKey: ["patrol-reports"] });
+      queryClient.invalidateQueries({ queryKey: ["patrol-reports-day"] });
+      queryClient.invalidateQueries({ queryKey: ["patrol-reports-month"] });
+      toast({
+        title: target.type === "report" ? "Report deleted" : "Image deleted",
+        description: target.type === "report" ? "The report and its images were deleted." : "The report and its other images are unchanged.",
+      });
+      setConfirmDelete(null);
+      if (target.type === "report" && target.reportId === reportId) navigate("/dashboard/patrol-reports");
+      else queryClient.invalidateQueries({ queryKey: ["patrol-report"] });
+    },
+    onError: (err: any) => {
+      toast({ title: "Delete failed", description: err?.response?.data?.message || err?.message || "Could not delete.", variant: "destructive" });
+    },
+  });
 
   const handleDownload = async () => {
     if (!activeImage) return;
@@ -236,6 +267,23 @@ const PatrolReportDetail = () => {
                       {siteNames.length > 1 && report.site?.name && (
                         <span className="text-[10px] text-muted-foreground">{report.site.name}</span>
                       )}
+                      {canDelete && (
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <button className="ml-auto p-1 rounded hover:bg-secondary text-muted-foreground" aria-label="Report actions">
+                              <MoreVertical className="w-4 h-4" />
+                            </button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end" className="w-44">
+                            <DropdownMenuItem
+                              className="text-destructive focus:text-destructive"
+                              onClick={() => setConfirmDelete({ type: "report", reportId: report.id })}
+                            >
+                              <Trash2 className="w-4 h-4 mr-2" /> Delete Report
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      )}
                     </div>
 
                     <p className="text-[10px] text-muted-foreground flex items-center gap-1">
@@ -266,6 +314,19 @@ const PatrolReportDetail = () => {
                               <span>Enlarge Photo</span>
                             </div>
                           </div>
+                          {canDelete && (
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setConfirmDelete({ type: "image", reportId: report.id, imageId: img.id });
+                              }}
+                              className="absolute top-1.5 right-1.5 p-1.5 rounded-full bg-white/95 text-destructive shadow-md opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity"
+                              title="Delete image"
+                              aria-label="Delete image"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
                         </div>
                       ))}
                     </div>
@@ -303,6 +364,20 @@ const PatrolReportDetail = () => {
           </DialogContent>
         )}
       </Dialog>
+
+      <ConfirmDeleteDialog
+        open={!!confirmDelete}
+        title={confirmDelete?.type === "report" ? "Delete Report?" : "Delete Image?"}
+        description={
+          confirmDelete?.type === "report"
+            ? "Are you sure you want to delete this entire report? All associated images will also be deleted. This action cannot be undone."
+            : "Are you sure you want to delete this image? The report and its other images will remain unchanged."
+        }
+        confirmLabel={confirmDelete?.type === "report" ? "Delete Report" : "Delete Image"}
+        loading={deleteMutation.isPending}
+        onConfirm={() => confirmDelete && deleteMutation.mutate(confirmDelete)}
+        onCancel={() => setConfirmDelete(null)}
+      />
     </div>
   );
 };

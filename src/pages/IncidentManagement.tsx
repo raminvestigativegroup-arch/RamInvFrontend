@@ -5,6 +5,7 @@ import { api } from "@/config/api";
 import TablePagination from "@/components/common/TablePagination";
 import { Download, Sparkles, Camera, X, AlertCircle, MoreVertical, CheckCircle2, Clock, AlertTriangle, FileWarning, Trash2, Printer } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogBody, DialogFooter } from "@/components/ui/dialog";
+import ConfirmDeleteDialog from "@/components/common/ConfirmDeleteDialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useToast } from "@/hooks/use-toast";
@@ -38,6 +39,8 @@ interface Incident {
   description: string;
   hasPhotos?: boolean;
   images?: string[];
+  // Registry ids so a single photo can be deleted (the API returns them next to the image list)
+  imageItems?: { id: string; url: string }[];
   pdfUrl?: string | null;
   isRefinedByAdmin?: boolean;
 }
@@ -160,6 +163,7 @@ const normalizeIncident = (inc: any, index: number): Incident => {
     description: String(data.description || "No description provided."),
     hasPhotos,
     images: finalImages,
+    imageItems: (Array.isArray(data.imageItems) ? data.imageItems : []).map((it: any) => ({ id: it.id, url: resolveImageUrl(it.url) })),
     pdfUrl: data.pdfUrl || null,
     isRefinedByAdmin: Boolean(data.isRefinedByAdmin),
   };
@@ -229,6 +233,7 @@ const IncidentManagement = () => {
   const queryClient = useQueryClient();
   // Incident photo shown enlarged in a modal (instead of opening a new tab)
   const [activeImageUrl, setActiveImageUrl] = useState<string | null>(null);
+  const [deletingImage, setDeletingImage] = useState<{ incidentId: string; imageId: string } | null>(null);
 
   useEffect(() => {
     setPage(1);
@@ -506,12 +511,28 @@ const IncidentManagement = () => {
       queryClient.invalidateQueries({ queryKey: ["incidents"] });
       if (selectedIncidentId === deletingIncident?.id) setSelectedIncidentId(null);
       setDeletingIncident(null);
-      toast({ title: "Incident Deleted", description: "The incident has been permanently removed." });
+      toast({ title: "Incident Deleted", description: "The incident and its images were deleted." });
     },
     onError: (err: any) => {
       toast({
         title: "Delete Failed",
         description: err.response?.data?.message || "Failed to delete the incident.",
+        variant: "destructive"
+      });
+    }
+  });
+
+  const deleteImageMutation = useMutation({
+    mutationFn: ({ incidentId, imageId }: { incidentId: string; imageId: string }) => api.incidents.deleteImage(incidentId, imageId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["incidents"] });
+      setDeletingImage(null);
+      toast({ title: "Image Deleted", description: "The image was removed. The incident and its other images are unchanged." });
+    },
+    onError: (err: any) => {
+      toast({
+        title: "Delete Failed",
+        description: err.response?.data?.message || "Failed to delete the image.",
         variant: "destructive"
       });
     }
@@ -832,19 +853,34 @@ const IncidentManagement = () => {
                       </div>
                       {selectedIncident.images && selectedIncident.images.length > 0 ? (
                         <div className="grid grid-cols-3 gap-2">
-                          {selectedIncident.images.map((imgUrl, idx) => (
-                            <button
-                              type="button"
-                              key={idx}
-                              onClick={() => setActiveImageUrl(imgUrl)}
-                              className="relative aspect-video rounded-lg overflow-hidden border border-border bg-muted hover:opacity-90 transition-opacity group cursor-zoom-in"
-                            >
-                              <img
-                                src={imgUrl}
-                                alt={`Incident attachment ${idx + 1}`}
-                                className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
-                              />
-                            </button>
+                          {(selectedIncident.imageItems && selectedIncident.imageItems.length > 0
+                            ? selectedIncident.imageItems
+                            : selectedIncident.images.map((url) => ({ id: "", url }))
+                          ).map((item, idx) => (
+                            <div key={item.id || idx} className="relative group">
+                              <button
+                                type="button"
+                                onClick={() => setActiveImageUrl(item.url)}
+                                className="relative block w-full aspect-video rounded-lg overflow-hidden border border-border bg-muted hover:opacity-90 transition-opacity cursor-zoom-in"
+                              >
+                                <img
+                                  src={item.url}
+                                  alt={`Incident attachment ${idx + 1}`}
+                                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
+                                />
+                              </button>
+                              {hasDeletePermission && item.id && (
+                                <button
+                                  type="button"
+                                  onClick={() => setDeletingImage({ incidentId: selectedIncident.id, imageId: item.id })}
+                                  className="absolute top-1 right-1 p-1.5 rounded-full bg-white/95 text-destructive shadow-md opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity"
+                                  title="Delete image"
+                                  aria-label="Delete image"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              )}
+                            </div>
                           ))}
                         </div>
                       ) : (
@@ -1027,6 +1063,16 @@ const IncidentManagement = () => {
         )}
       </Dialog>
 
+      <ConfirmDeleteDialog
+        open={!!deletingImage}
+        title="Delete Image?"
+        description="Are you sure you want to delete this image? The report and its other images will remain unchanged."
+        confirmLabel="Delete Image"
+        loading={deleteImageMutation.isPending}
+        onConfirm={() => deletingImage && deleteImageMutation.mutate(deletingImage)}
+        onCancel={() => setDeletingImage(null)}
+      />
+
       <AlertDialog open={!!deletingIncident} onOpenChange={(open) => !open && setDeletingIncident(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
@@ -1034,11 +1080,13 @@ const IncidentManagement = () => {
               <div className="w-10 h-10 rounded-full bg-destructive/10 flex items-center justify-center shrink-0">
                 <AlertCircle className="w-6 h-6 text-destructive" />
               </div>
-              <AlertDialogTitle>Delete Incident?</AlertDialogTitle>
+              <AlertDialogTitle>Delete Report?</AlertDialogTitle>
             </div>
             <AlertDialogDescription>
-              Are you sure you want to permanently delete{" "}
-              <strong>{deletingIncident?.title}</strong>? This action cannot be undone.
+              Are you sure you want to delete this entire report? All associated images will also be deleted. This action cannot be undone.
+              <span className="block mt-2 text-foreground">
+                <strong>{deletingIncident?.title}</strong>
+              </span>
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

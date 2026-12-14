@@ -23,3 +23,11 @@ export const isManagerPathAllowed = (pathname: string): boolean => {
     (allowed) => path === allowed || (allowed !== "/dashboard" && path.startsWith(`${allowed}/`)),
   );
 };
+
+// Patrol report delete actions (the API enforces the same rule; this only hides the buttons).
+export const canDeletePatrol = (user: any = getCurrentUser()): boolean => {
+  if (!user) return false;
+  if (user.userType === "admin" || user.role === "admin") return true;
+  const perms: string[] = user.permissions || [];
+  return perms.includes("delete_patrol") || perms.includes("patrol");
+};

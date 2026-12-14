@@ -100,6 +100,7 @@ export const api = {
     create: (data: any) => httpClient.post("/guard", data),
     refine: (id: string) => httpClient.post(`/guard/incident/${id}/refine`),
     delete: (id: string) => httpClient.delete(`/guard/incident/${id}`),
+    deleteImage: (id: string, imageId: string) => httpClient.delete(`/guard/incident/${id}/images/${imageId}`),
   },
 
   // Scheduling

@@ -1,9 +1,9 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { LIST_QUERY_OPTIONS } from "@/config/queryCache";
 import { api } from "@/config/api";
-import { MapPin, ClipboardList, Eye } from "lucide-react";
+import { MapPin, ClipboardList, Eye, MoreVertical, Trash2 } from "lucide-react";
 import StateMessage from "@/components/common/StateMessage";
 import TableToolbar from "@/components/common/TableToolbar";
 import SelectDropdown from "@/components/common/SelectDropdown";
@@ -13,6 +13,10 @@ import DateSelect from "@/components/common/DateSelect";
 import { SortState, ariaSort, nextSort } from "@/lib/tableSort";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import ConfirmDeleteDialog from "@/components/common/ConfirmDeleteDialog";
+import { useToast } from "@/hooks/use-toast";
+import { canDeletePatrol } from "@/lib/currentUser";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 
 export const getInitials = (name: string) =>
@@ -29,6 +33,10 @@ export const formatSubmitted = (iso: string) => {
 
 const PatrolReports = () => {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  const canDelete = canDeletePatrol();
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [siteFilter, setSiteFilter] = useState("all");
@@ -87,6 +95,19 @@ const PatrolReports = () => {
         reports: Array.isArray(payload.reports) ? payload.reports : [],
         pagination: payload.pagination || { totalItems: 0, totalPages: 1, currentPage: page, pageSize: limit },
       };
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: string) => api.patrolReports.delete(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["patrol-reports"] });
+      queryClient.invalidateQueries({ queryKey: ["patrol-reports-day"] });
+      toast({ title: "Report deleted", description: "The report and its images were deleted." });
+      setDeletingId(null);
+    },
+    onError: (err: any) => {
+      toast({ title: "Delete failed", description: err?.response?.data?.message || err?.message || "Could not delete the report.", variant: "destructive" });
     },
   });
 
@@ -206,11 +227,25 @@ const PatrolReports = () => {
                           <Button
                             variant="ghost"
                             size="sm"
-                            className="text-primary hover:text-primary hover:bg-secondary font-semibold text-xs flex gap-1 items-center ml-auto"
+                            className="text-primary hover:text-primary hover:bg-secondary font-semibold text-xs inline-flex gap-1 items-center"
                             onClick={() => navigate(`/dashboard/patrol-reports/${r.id}`)}
                           >
                             <Eye className="w-3.5 h-3.5" /> View
                           </Button>
+                          {canDelete && (
+                            <DropdownMenu>
+                              <DropdownMenuTrigger asChild>
+                                <button className="ml-1 p-1.5 rounded hover:bg-secondary text-muted-foreground" aria-label="Report actions">
+                                  <MoreVertical className="w-4 h-4" />
+                                </button>
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent align="end" className="w-44">
+                                <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={() => setDeletingId(r.id)}>
+                                  <Trash2 className="w-4 h-4 mr-2" /> Delete Report
+                                </DropdownMenuItem>
+                              </DropdownMenuContent>
+                            </DropdownMenu>
+                          )}
                         </td>
                       </tr>
                     );
@@ -231,6 +266,16 @@ const PatrolReports = () => {
           />
         </>
       )}
+
+      <ConfirmDeleteDialog
+        open={!!deletingId}
+        title="Delete Report?"
+        description="Are you sure you want to delete this entire report? All associated images will also be deleted. This action cannot be undone."
+        confirmLabel="Delete Report"
+        loading={deleteMutation.isPending}
+        onConfirm={() => deletingId && deleteMutation.mutate(deletingId)}
+        onCancel={() => setDeletingId(null)}
+      />
     </div>
   );
 };
