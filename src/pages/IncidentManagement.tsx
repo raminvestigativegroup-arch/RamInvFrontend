@@ -125,9 +125,11 @@ const normalizeIncident = (inc: any, index: number): Incident => {
     }
   }
 
-  const hasPhotos = Boolean(data.image || data.hasPhotos || images.length > 0);
+  // Real API data always carries `image` (possibly "[]"): trust what it lists. Stock placeholders are only for mock data.
+  const hasImageField = data.image !== undefined && data.image !== null;
+  const hasPhotos = hasImageField ? images.length > 0 : Boolean(data.hasPhotos);
   let finalImages = images.length > 0 ? images.map(img => resolveImageUrl(img)) : [];
-  if (hasPhotos && finalImages.length === 0) {
+  if (!hasImageField && hasPhotos && finalImages.length === 0) {
     finalImages = [
       "https://images.unsplash.com/photo-1557597774-9d273605dfa9?auto=format&fit=crop&w=600&q=80",
       "https://images.unsplash.com/photo-1509062522246-3755977927d7?auto=format&fit=crop&w=600&q=80",
@@ -853,10 +855,15 @@ const IncidentManagement = () => {
                       </div>
                       {selectedIncident.images && selectedIncident.images.length > 0 ? (
                         <div className="grid grid-cols-3 gap-2">
-                          {(selectedIncident.imageItems && selectedIncident.imageItems.length > 0
-                            ? selectedIncident.imageItems
-                            : selectedIncident.images.map((url) => ({ id: "", url }))
-                          ).map((item, idx) => (
+                          {selectedIncident.images.map((url, idx) => {
+                            // Match each photo to its registry id by URL (signature stripped), then by position
+                            const strip = (u: string) => u.split("?")[0];
+                            const items = selectedIncident.imageItems || [];
+                            const matched =
+                              items.find((it) => strip(it.url) === strip(url)) ||
+                              (items.length === selectedIncident.images!.length ? items[idx] : undefined);
+                            return { id: matched?.id || "", url };
+                          }).map((item, idx) => (
                             <div key={item.id || idx} className="relative group">
                               <button
                                 type="button"
@@ -873,7 +880,7 @@ const IncidentManagement = () => {
                                 <button
                                   type="button"
                                   onClick={() => setDeletingImage({ incidentId: selectedIncident.id, imageId: item.id })}
-                                  className="absolute top-1 right-1 p-1.5 rounded-full bg-white/95 text-destructive shadow-md opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity"
+                                  className="absolute top-1 right-1 p-1.5 rounded-full bg-white/95 text-destructive shadow-md hover:bg-white transition-colors"
                                   title="Delete image"
                                   aria-label="Delete image"
                                 >
