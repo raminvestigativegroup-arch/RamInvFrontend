@@ -201,6 +201,7 @@ export const api = {
 
   // Attendance details and clock-in images
   attendance: {
+    deleteImage: (attendanceId: string, imageId: string) => httpClient.delete(`/attendance/${attendanceId}/images/${imageId}`),
     getDetails: async (params: { guardId: string; date?: string; startDate?: string; endDate?: string }) => {
       const res = await httpClient.get<any>("/attendance/details", { params });
       if (res.data && Array.isArray(res.data.details)) {

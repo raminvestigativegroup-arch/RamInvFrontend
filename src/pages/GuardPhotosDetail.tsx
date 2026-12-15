@@ -1,8 +1,10 @@
 import { useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import ConfirmDeleteDialog from "@/components/common/ConfirmDeleteDialog";
+import { canDeleteUniform } from "@/lib/currentUser";
 import { api, API_BASE_URL } from "@/config/api";
-import { ArrowLeft, Calendar, MapPin, Clock, Camera, Maximize2, Mail, ShieldAlert, Loader2, CheckCircle2, AlertCircle, Download, Share2, Copy, MessageSquare } from "lucide-react";
+import { ArrowLeft, Calendar, MapPin, Clock, Camera, Maximize2, Mail, ShieldAlert, Loader2, CheckCircle2, AlertCircle, Download, Share2, Copy, MessageSquare, Trash2 } from "lucide-react";
 import StateMessage from "@/components/common/StateMessage";
 import DateSelect from "@/components/common/DateSelect";
 import { Badge } from "@/components/ui/badge";
@@ -121,6 +123,21 @@ const GuardPhotosDetail = () => {
   const [isDownloading, setIsDownloading] = useState(false);
   const [isSharing, setIsSharing] = useState(false);
   const { toast } = useToast();
+  const queryClient = useQueryClient();
+  // Same rule as the API: role permission "delete_uniform" (never for managers)
+  const canDeletePhoto = canDeleteUniform();
+  const [deletingPhoto, setDeletingPhoto] = useState<{ attendanceId: string; imageId: string } | null>(null);
+  const deletePhotoMutation = useMutation({
+    mutationFn: ({ attendanceId, imageId }: { attendanceId: string; imageId: string }) => api.attendance.deleteImage(attendanceId, imageId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["guard-attendance-details"] });
+      setDeletingPhoto(null);
+      toast({ title: "Photo Deleted", description: "The photo was removed. The attendance record is unchanged." });
+    },
+    onError: (err: any) => {
+      toast({ title: "Delete Failed", description: err?.response?.data?.message || err?.message || "Failed to delete the photo.", variant: "destructive" });
+    },
+  });
 
   // Returns null (instead of the plain remote URL) on any failure to watermark the photo,
   // so callers never mistake a bare "https://..." string for actual image data — passing
@@ -638,6 +655,17 @@ const GuardPhotosDetail = () => {
                                         <span>Enlarge Photo</span>
                                       </div>
                                     </div>
+                                    {canDeletePhoto && event.imageId && event.attendanceId && (
+                                      <button
+                                        type="button"
+                                        onClick={() => setDeletingPhoto({ attendanceId: event.attendanceId, imageId: event.imageId })}
+                                        className="absolute top-1.5 right-1.5 p-1.5 rounded-full bg-white/95 text-destructive shadow-md opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity z-10"
+                                        title="Delete photo"
+                                        aria-label="Delete photo"
+                                      >
+                                        <Trash2 className="w-3.5 h-3.5" />
+                                      </button>
+                                    )}
                                   </div>
                                 )}
 
@@ -767,6 +795,16 @@ const GuardPhotosDetail = () => {
           </DialogContent>
         )}
       </Dialog>
+
+      <ConfirmDeleteDialog
+        open={!!deletingPhoto}
+        title="Delete Photo?"
+        description="Are you sure you want to delete this photo? The attendance record and its details will remain unchanged."
+        confirmLabel="Delete Photo"
+        loading={deletePhotoMutation.isPending}
+        onConfirm={() => deletingPhoto && deletePhotoMutation.mutate(deletingPhoto)}
+        onCancel={() => setDeletingPhoto(null)}
+      />
     </div>
   );
 };

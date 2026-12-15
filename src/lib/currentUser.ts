@@ -24,10 +24,18 @@ export const isManagerPathAllowed = (pathname: string): boolean => {
   );
 };
 
-// Patrol report delete actions (the API enforces the same rule; this only hides the buttons).
-export const canDeletePatrol = (user: any = getCurrentUser()): boolean => {
+// Mirrors the API's checkPermission(): the super admin role has everything, otherwise the role's permission list must
+// contain the exact key (e.g. "delete_incident") or its legacy parent ("incident"). Managers never get delete actions.
+export const hasRolePermission = (key: string, user: any = getCurrentUser()): boolean => {
   if (!user) return false;
-  if (user.userType === "admin" || user.role === "admin") return true;
+  if (user.userType === "manager") return false;
+  if (user.role === "admin") return true;
   const perms: string[] = user.permissions || [];
-  return perms.includes("delete_patrol") || perms.includes("patrol");
+  const parent = key.includes("_") ? key.split("_")[1] : undefined;
+  return perms.includes(key) || (!!parent && perms.includes(parent));
 };
+
+// Delete image / delete report buttons (the API enforces the same rules; this only hides the buttons).
+export const canDeletePatrol = (user: any = getCurrentUser()): boolean => hasRolePermission("delete_patrol", user);
+export const canDeleteIncident = (user: any = getCurrentUser()): boolean => hasRolePermission("delete_incident", user);
+export const canDeleteUniform = (user: any = getCurrentUser()): boolean => hasRolePermission("delete_uniform", user);

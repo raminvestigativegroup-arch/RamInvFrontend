@@ -86,7 +86,7 @@ const PERMISSION_MODULES = [
       { action: "create", label: "Create Incident", desc: "Log new incident reports" },
       { action: "view", label: "View Incident", desc: "Access security incident logs and details" },
       { action: "edit", label: "Edit Incident", desc: "Update or resolve incident tickets" },
-      { action: "delete", label: "Delete Incident", desc: "Delete incident records from historical logs" },
+      { action: "delete", label: "Delete Incident", desc: "Delete incident reports and individual incident photos" },
     ]
   },
   {
@@ -110,13 +110,20 @@ const PERMISSION_MODULES = [
     ]
   },
   {
+    title: "Uniform Compliance",
+    baseKey: "uniform",
+    actions: [
+      { action: "delete", label: "Delete Uniform Photo", desc: "Delete individual clock-in photos in Uniform Compliance" },
+    ]
+  },
+  {
     title: "Patrol Reports",
     baseKey: "patrol",
     actions: [
       { action: "create", label: "Submit Patrol Report", desc: "Submit patrol reports with photos (guard app)" },
       { action: "view", label: "View Patrol Reports", desc: "Review patrol report photos and descriptions" },
       { action: "edit", label: "Edit Patrol Report", desc: "Update the description of a patrol report" },
-      { action: "delete", label: "Delete Patrol Report", desc: "Remove patrol reports and their photos" },
+      { action: "delete", label: "Delete Patrol Report", desc: "Delete patrol reports and individual patrol photos" },
     ]
   },
   {

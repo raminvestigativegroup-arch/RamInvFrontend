@@ -5,6 +5,7 @@ import { api } from "@/config/api";
 import TablePagination from "@/components/common/TablePagination";
 import { Download, Sparkles, Camera, X, AlertCircle, MoreVertical, CheckCircle2, Clock, AlertTriangle, FileWarning, Trash2, Printer } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogBody, DialogFooter } from "@/components/ui/dialog";
+import { canDeleteIncident } from "@/lib/currentUser";
 import ConfirmDeleteDialog from "@/components/common/ConfirmDeleteDialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -206,7 +207,8 @@ const IncidentManagement = () => {
   const hasViewPermission = isAdmin || permissions.includes("view_incident") || permissions.includes("incident");
   const hasCreatePermission = isAdmin || permissions.includes("create_incident") || permissions.includes("incident");
   const hasEditPermission = isAdmin || permissions.includes("edit_incident") || permissions.includes("incident");
-  const hasDeletePermission = isAdmin || permissions.includes("delete_incident") || permissions.includes("incident");
+  // Same rule as the API: role permission "delete_incident" (never for managers); applies to deleting a report and a photo
+  const hasDeletePermission = canDeleteIncident(user);
 
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
